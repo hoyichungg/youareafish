@@ -1,0 +1,13 @@
+#combat-feedback{position:absolute;left:calc(50% + 160px);top:calc(50% - 104px);transform:translateX(-50%);width:245px;max-width:80vw;padding:11px 14px;background:#3e2926ec;border:1px solid #dd9a7b88;border-radius:9px;pointer-events:none;z-index:4;display:flex;flex-direction:column;gap:6px}
+#combat-feedback b{font-size:12px;font-weight:600;color:#f3cab3}
+#combat-feedback span{font-size:9px;line-height:1.6;color:#d2b9a6}
+#combat-feedback.kill{background:#2f3c26ed;border-color:#c4d89a99}
+#combat-feedback.kill b{color:#e1efae}
+#combat-feedback.miss{background:#18353aed;border-color:#9ab5ab55}
+#combat-feedback.miss b{color:#c7dcd3}
+#target-health{height:5px;background:#0004;border-radius:4px;overflow:hidden;margin-top:2px}
+#target-health-fill{display:block;width:100%;height:100%;background:#e19d7e;transition:width .12s}
+#wound-warning{position:absolute;left:50%;top:222px;transform:translateX(-50%);max-width:340px;width:max-content;font-size:10px;line-height:1.5;color:#ffc0aa;padding:6px 9px;border-radius:5px;background:#4b2729db;pointer-events:none}
+.wounded .player-card{border-color:#dc816cbb}
+.wounded .health-track{box-shadow:0 0 12px #d4776155}
+@media(max-width:760px){#combat-feedback{left:50%;top:auto;bottom:315px;width:230px;padding:9px 12px}#wound-warning{top:196px;max-width:90vw;font-size:9px;padding:4px 7px}}

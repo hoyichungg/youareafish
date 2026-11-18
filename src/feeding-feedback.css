@@ -1,0 +1,13 @@
+#feeding-feedback{position:absolute;left:calc(50% + 160px);top:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:min(310px,88vw);padding:13px 18px;border:1px solid #c3e5a8aa;border-radius:12px;background:#173d31f2;box-shadow:0 8px 30px #041b1d44;pointer-events:none;z-index:4}
+.feeding-mark{font-size:28px;color:#e1f3a1}
+#feeding-feedback>div{display:flex;flex-direction:column;gap:5px}
+#feeding-feedback b{font-size:14px;font-weight:600;color:#edf5d0}
+#feeding-feedback strong{font-size:18px;font-weight:500;color:#d5f394;font-variant-numeric:tabular-nums}
+#feeding-feedback small{font-size:10px;line-height:1.6;color:#b7d1b9}
+#feeding-feedback.toxic{background:#482c4aef;border-color:#dfa4e5}
+#feeding-feedback.toxic .feeding-mark,#feeding-feedback.toxic strong{color:#efb6ed}
+#feeding-feedback.bait{background:#483a25ef;border-color:#e5bb83}
+#feeding-feedback.bait .feeding-mark,#feeding-feedback.bait strong{color:#f4d294}
+.fed .player-card .progress-track{box-shadow:0 0 0 2px #d9eda76b,0 0 15px #c3e79c66}
+.fed #food-count{color:#e5f4b0}
+@media(max-width:760px){#feeding-feedback{left:50%;top:auto;bottom:205px;padding:10px 14px;gap:9px;width:max-content}#feeding-feedback b{font-size:12px}#feeding-feedback strong{font-size:16px}#feeding-feedback small{font-size:9px}.feeding-mark{font-size:24px}}

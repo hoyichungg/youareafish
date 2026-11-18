@@ -1,0 +1,42 @@
+{
+  "name": "you-are-a-fish",
+  "version": "0.2.0",
+  "private": true,
+  "description": "A multiplayer ocean survival game. Start small. Stay alive.",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server/dev.ts",
+    "dev:client": "vite --host 0.0.0.0",
+    "dev:server": "tsx watch server/index.ts",
+    "build": "tsc --noEmit && vite build && esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/index.js",
+    "start": "node dist-server/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "desktop": "pnpm build && electron .",
+    "desktop:dev": "electron .",
+    "package:mac": "pnpm build && electron-builder --mac --dir",
+    "package:win": "pnpm build && electron-builder --win --dir",
+    "package:linux": "pnpm build && electron-builder --linux --dir"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.1",
+    "electron": "^45.3.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  },
+  "packageManager": "pnpm@10.23.0+sha512.21c4e5698002ade97e4efe8b8b4a89a8de3c85a37919f957e7a0f30f38fbc5bbdd05980ffe29179b2fb6e6e691242e098d945d1601772cad0fef5fb6411e2a4b",
+  "main": "desktop/main.mjs",
+  "author": "You Are a Fish",
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

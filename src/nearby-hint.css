@@ -1,0 +1,4 @@
+#prey-hint.ink:not(.toxic):not(.danger){background:#242a3fe8;border-color:#a8b0cd88}#prey-hint.ink:not(.toxic):not(.danger) b{color:#d6daf0}#prey-hint.ink:not(.toxic):not(.danger) span{color:#c2c8de}
+.boost-meter.exhausted>div:first-child>b{font-size:9px;color:#f1c294}.boost-meter.exhausted>div:first-child>span{display:none}.boost-meter.exhausted .stamina-track i{background:#d8ad85}#touch-boost.exhausted{border-color:#efba8a;color:#efc9a4;background:#45352fd9}
+@media(max-width:760px){#prey-hint.ink{max-width:calc(100vw - 32px)}.boost-meter.exhausted>div:first-child>b{font-size:8px}}
+#prey-hint.hunting:not(.toxic):not(.danger):not(.ink){border-color:#e1d899aa;background:#273f35ed}#prey-hint.hunting:not(.toxic):not(.danger) b{color:#edf1b8}

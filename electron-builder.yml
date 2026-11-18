@@ -1,0 +1,27 @@
+appId: com.youareafish.game
+productName: You Are a Fish
+copyright: Copyright © 2026 You Are a Fish
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-server/**/*
+  - desktop/**/*
+  - package.json
+asar: true
+npmRebuild: false
+mac:
+  category: public.app-category.games
+  target:
+    - target: dir
+      arch: [arm64]
+  identity: null
+win:
+  target:
+    - target: dir
+      arch: [x64]
+linux:
+  category: Game
+  target:
+    - target: dir
+      arch: [x64]

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-server/
+release/
+artifacts/
+.data/
+.env
+.DS_Store
+*.log

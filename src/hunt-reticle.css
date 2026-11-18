@@ -1,0 +1,10 @@
+.hunt-reticle {
+  position:absolute;left:0;top:0;border:1.5px dashed rgba(237,245,212,.8);border-radius:50%;
+  box-sizing:border-box;pointer-events:none;box-shadow:0 0 0 3px #082e382d;
+  color:#f0f5d8;filter:drop-shadow(0 1px 2px #05242e);transition:border-color .15s;
+}
+.hunt-reticle[hidden]{display:none}
+.hunt-reticle[data-phase="approaching"],.hunt-reticle[data-phase="collecting"]{border-style:solid;border-color:#f6d48b;color:#f6d48b}
+.hunt-reticle[data-phase="biting"]{border-style:solid;border-width:2px;border-color:#bff6ca;color:#bff6ca}
+.hunt-reticle[data-kind="bait"]{border-color:#f3b388;color:#ffd2a8}
+.hunt-reticle span{position:absolute;left:50%;top:100%;transform:translate(-50%,4px);font:600 11px/1.3 sans-serif;white-space:nowrap;background:#082b34c9;padding:2px 5px;border-radius:4px}
