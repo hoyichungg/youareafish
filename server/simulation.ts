@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { CHALLENGES } from '../shared/challenges.ts';
 import { ADAPTATION_RULES, canChooseAdaptation, getAdaptation } from '../shared/adaptations.ts';
 import { createRunChallenges, recordChallengeMeal, advanceRunChallenges } from './run-challenges.ts';
+import { KaijuEncounter } from './kaiju.ts';
+import { KAIJU_RULES, getPlayerMaxHp } from '../shared/kaiju.ts';
 import { WORLD, STAGES, PALETTE, PLAYER_MAX_HP, HAZARD_RETRIEVE_SECONDS, SEAGULL_CARRY_ANIMATION_SECONDS, NET_CAUGHT_ANIMATION_SECONDS, getStage, type Player, type Food, type Predator, type Hazard, type InputState, type OceanEvent, type RoomSnapshot, type Vec, type Seagull, type InkCloud, type Boat, type Castaway, type MealEvent, type NPCTargetKind } from '../shared/types.ts';
 import { DEFAULT_FISH_ID, getPlayableFish } from '../shared/playable-fish.ts';
 import { INJURY_RESPONSE_RULES, SPERM_DEFENSE_RULES, getEscapeSizeMultiplier, getInjuryResponseProfile, type InjuryResponseProfile } from '../shared/injury-response.ts';
@@ -83,6 +85,7 @@ type FoodHunt = { phase: 'warning' | 'chasing' | 'striking' | 'recovering' | 'sa
 type ProactiveHunt = { phase: 'chasing' | 'warning' | 'striking' | 'recovering'; remaining: number; targetId: string | null; direction: Vec; hit: boolean };
 
 export class OceanSimulation {
+  readonly kaiju: KaijuEncounter;
   readonly players = new Map<string, Player>();
   readonly foods: Food[] = [];
   readonly predators: Predator[] = [];
@@ -132,6 +135,7 @@ export class OceanSimulation {
   weather: NonNullable<RoomSnapshot['weather']>;
 
   constructor(readonly room: string, readonly publicRoom: boolean, private random: () => number = Math.random) {
+    this.kaiju = new KaijuEncounter(random);
     this.event = this.makeEvent('calm');
     this.weather = this.makeWeather('clear');
     const creatures = SPECIES.filter(species => !species.predator && !species.rarity);
@@ -378,7 +382,7 @@ export class OceanSimulation {
     return false;
   }
 
-  private playerDepthLimit(player: Player): number { return Math.max(SURFACE_DEPTH, Math.min(OCEAN_MAX_DEPTH, playerSeafloorLimit(player.x, player.y, player.size, player.pitch))); }
+  private playerDepthLimit(player: Player): number { return Math.max(SURFACE_DEPTH, Math.min(player.kaiju ? KAIJU_RULES.maximumDepth : OCEAN_MAX_DEPTH, playerSeafloorLimit(player.x, player.y, player.size, player.pitch))); }
 
   private clampPlayerDepth(player: Player, requested: number, hooked = false): number {
     const limit = this.playerDepthLimit(player);
@@ -451,6 +455,7 @@ export class OceanSimulation {
     this.runs.set(id, { id: runId, sequence: 0 });
     player.challenges = createRunChallenges(runId);
     this.players.set(id, player);
+    this.kaiju.sync(this.players, this.time);
     this.inputs.set(id, { x: 0, y: 0, dive: 0, boost: false, updated: this.time });
     this.localForage(player, 4);
     return player;
@@ -465,6 +470,7 @@ export class OceanSimulation {
     this.clearSeagullTargets(id);
     this.runs.delete(id);
     this.players.delete(id); this.inputs.delete(id); this.fishingSessions.delete(id);
+    this.kaiju.sync(this.players, this.time);
   }
 
   drainRewards(): ProgressReward[] { return this.rewards.splice(0); }
@@ -486,7 +492,7 @@ export class OceanSimulation {
   }
 
   setInput(id: string, input: InputState): void {
-    if (!this.players.has(id) || !Number.isFinite(input.x) || !Number.isFinite(input.y) || (input.dive !== undefined && !Number.isFinite(input.dive)) || (input.bite !== undefined && typeof input.bite !== 'boolean') || (input.biteTargetId !== undefined && !validBiteTargetId(input.biteTargetId))) return;
+    if (!this.players.has(id) || !Number.isFinite(input.x) || !Number.isFinite(input.y) || (input.dive !== undefined && !Number.isFinite(input.dive)) || (input.bite !== undefined && typeof input.bite !== 'boolean') || (input.atomicBreath !== undefined && typeof input.atomicBreath !== 'boolean') || (input.biteTargetId !== undefined && !validBiteTargetId(input.biteTargetId))) return;
     let heading: Vec | undefined;
     if (input.heading !== undefined) {
       if (!input.heading || !Number.isFinite(input.heading.x) || !Number.isFinite(input.heading.y) || (input.heading.depth !== undefined && !Number.isFinite(input.heading.depth))) return;
@@ -502,7 +508,7 @@ export class OceanSimulation {
     }
     const dive = input.dive ?? 0;
     const length = Math.max(1, Math.hypot(input.x, input.y, dive));
-    this.inputs.set(id, { x: input.x / length, y: input.y / length, dive: dive / length, boost: input.boost === true, bite: input.bite === true, ...(input.biteTargetId !== undefined ? { biteTargetId: input.biteTargetId } : {}), ...(heading ? { heading } : {}), updated: this.time });
+    this.inputs.set(id, { x: input.x / length, y: input.y / length, dive: dive / length, boost: input.boost === true, bite: input.bite === true, atomicBreath: input.atomicBreath === true, ...(input.biteTargetId !== undefined ? { biteTargetId: input.biteTargetId } : {}), ...(heading ? { heading } : {}), updated: this.time });
   }
 
   private faceInput(player: Player, input: InputState): void {
@@ -671,6 +677,7 @@ export class OceanSimulation {
   }
 
   private latchHook(player: Player, hook: Hazard): boolean {
+    if (player.kaiju) return false;
     if (!canTakeHookBait(player, hook)) return false;
     hook.bait!.available = false;
     this.feed(player, hook.bait!.value, undefined, 'bait');
@@ -928,7 +935,7 @@ export class OceanSimulation {
   }
 
   private freeForNet(player: Player): boolean {
-    return player.alive && !player.airborne && !player.fishing && !player.seagullStruggle && !player.netCapture;
+    return player.alive && !player.kaiju && !player.airborne && !player.fishing && !player.seagullStruggle && !player.netCapture;
   }
 
   private releaseNet(player: Player, result?: 'released'): void {
@@ -1197,14 +1204,14 @@ export class OceanSimulation {
   private feed(player: Player, value: number, species?: Species, kind: MealEvent['kind'] = species?.kind ?? 'bait', toxicOverride = false, rewards = false): void {
     const healthBefore = player.hp;
     const previousStage = player.stage;
-    player.food += value; player.stage = getStage(player.food); player.size = STAGES[player.stage].size * (getPlayableFish(player.species)?.sizeMultiplier ?? 1);
+    player.food += value; player.stage = getStage(player.food); player.size = player.kaiju ? KAIJU_RULES.size : STAGES[player.stage].size * (getPlayableFish(player.species)?.sizeMultiplier ?? 1);
     if (species) {
       if (!player.dietSpecies?.includes(species.id)) (player.dietSpecies ??= []).push(species.id);
     }
     if (species?.toxic || toxicOverride) player.poison = { remaining: 6, damagePerSecond: 4 };
     else if (!player.poison) {
       const healing = rewards && kind !== 'bait' && Number.isFinite(value) && value > 0 && player.adaptation === 'good-digestion' ? ADAPTATION_RULES.mealHealing : 2;
-      player.hp = Math.min(PLAYER_MAX_HP, player.hp + healing + (player.stage > previousStage ? 20 : 0));
+      player.hp = Math.min(getPlayerMaxHp(player), player.hp + healing + (player.stage > previousStage ? 20 : 0));
     }
     if (!player.airborne && !player.seagullStruggle) player.depth = this.clampPlayerDepth(player, depthOf(player), !!player.fishing);
     const meals = player.recentMeals ??= [];
@@ -1217,12 +1224,17 @@ export class OceanSimulation {
       player.runCoins = (player.runCoins ?? 0) + earned;
       if (run && earned > 0) this.rewards.push({ playerId: player.id, runId: run.id, sequence: ++run.sequence, coins: earned, xp: earned });
     }
+    if (kind === 'castaway' && rewards && player.alive && !player.kaiju) {
+      this.releaseFishing(player); this.releaseNet(player); this.clearSeagullTargets(player.id);
+      this.kaiju.mutate(player, this.time);
+    }
   }
 
   private kill(player: Player, reason: string): void {
     player.hp = 0; player.alive = false; player.boosting = false; player.deathReason = reason; player.poison = null;
     this.releaseFishing(player); this.releaseNet(player); this.clearSeagullTargets(player.id);
     player.airborne = null; player.seagullStruggle = null;
+    if (player.kaiju) player.kaiju.atomicUntil = 0;
   }
 
   private updatePoison(player: Player, dt: number): void {
@@ -2050,6 +2062,20 @@ export class OceanSimulation {
       player.leapCooldown = Math.max(0, (player.leapCooldown ?? 0) - dt);
       const recent = this.inputs.get(player.id);
       const input: InputState = recent && this.time - recent.updated <= 0.6 ? recent : { x: 0, y: 0, dive: 0, boost: false };
+      if (player.kaiju) {
+        this.faceInput(player, input);
+        const moving = Math.hypot(input.x, input.y, input.dive ?? 0) > .01;
+        if (player.stamina <= 4) player.boostExhausted = true;
+        if (player.boostExhausted && !input.boost && player.stamina >= 20) player.boostExhausted = false;
+        player.boosting = moving && input.boost && !player.boostExhausted && player.stamina > 4;
+        player.stamina = clamp(player.stamina + (player.boosting ? -25 : 20) * dt, 0, 100);
+        const speed = KAIJU_RULES.speed * (player.boosting ? KAIJU_RULES.boostMultiplier : 1);
+        player.x = clamp(player.x + input.x * speed * dt, player.size + 10, WORLD.width - player.size - 10);
+        player.y = clamp(player.y + input.y * speed * dt, player.size + 35, WORLD.height - player.size - 25);
+        player.depth = this.clampPlayerDepth(player, depthOf(player) + (input.dive ?? 0) * speed * dt);
+        this.kaiju.attack(player, input, this.time, this.players, (victim, reason) => this.kill(victim, reason));
+        continue;
+      }
       if (player.netCapture) { this.updateNetCapture(player, input, dt); continue; }
       if (player.seagullStruggle) { this.updateSeagullStruggle(player, input, dt); continue; }
       if (player.fishing) { this.updateFishing(player, input, dt); continue; }
@@ -2093,6 +2119,7 @@ export class OceanSimulation {
         if (distance(player, food) < player.size + food.size + 3 && isFoodInteractionPathClear(player, food)) this.eatMeat(player, food);
       }
     }
+    this.kaiju.update(this.players, this.time, dt, (player, reason) => this.kill(player, reason));
     this.updateSeagulls(dt);
     for (const [i, predator] of [...this.predators].entries()) {
       if (!this.predators.includes(predator) || (predator.hp ?? 1) <= 0) continue;
@@ -2197,7 +2224,7 @@ export class OceanSimulation {
   }
 
   snapshot(): RoomSnapshot {
-    return { room: this.room, public: this.publicRoom, tick: this.tick, time: this.time, players: [...this.players.values()], foods: this.foods, predators: this.predators, hazards: this.hazards, event: this.event, seagulls: this.seagulls, inkClouds: this.inkClouds, boats: this.boats, castaways: this.castaways, weather: this.weather, daylight: this.daylight };
+    return { room: this.room, public: this.publicRoom, tick: this.tick, time: this.time, players: [...this.players.values()], foods: this.foods, predators: this.predators, hazards: this.hazards, event: this.event, seagulls: this.seagulls, inkClouds: this.inkClouds, boats: this.boats, castaways: this.castaways, emergency: this.kaiju.emergency, military: this.kaiju.units, projectiles: this.kaiju.projectiles, kaijuBlasts: this.kaiju.blasts, weather: this.weather, daylight: this.daylight };
   }
 }
 

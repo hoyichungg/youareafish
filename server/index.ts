@@ -98,7 +98,7 @@ export function createGameServer(options: GameServerOptions = {}) {
       if (pathname === '/health') {
         await profiles.ready;
         res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify({ status: 'ok', version: '0.2.0', serverId: profiles.serverId, players: [...rooms.values()].reduce((sum, r) => sum + r.players.size, 0), rooms: rooms.size, maxPlayersPerRoom: MAX_PLAYERS, uptime: Math.floor((Date.now() - started) / 1000) }));
+        res.end(JSON.stringify({ status: 'ok', version: '0.2.0', commit: process.env.RENDER_GIT_COMMIT ?? null, serverId: profiles.serverId, players: [...rooms.values()].reduce((sum, r) => sum + r.players.size, 0), rooms: rooms.size, maxPlayersPerRoom: MAX_PLAYERS, uptime: Math.floor((Date.now() - started) / 1000) }));
         return;
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
@@ -236,11 +236,11 @@ export function createGameServer(options: GameServerOptions = {}) {
       if (!room) { error(client, '請先加入海域。'); return; }
       if (message.type === 'input') {
         const input = message.input as Record<string, unknown> | undefined;
-        if (!input || typeof input !== 'object' || typeof input.x !== 'number' || typeof input.y !== 'number' || !Number.isFinite(input.x) || !Number.isFinite(input.y) || typeof input.boost !== 'boolean' || (input.dive !== undefined && (typeof input.dive !== 'number' || !Number.isFinite(input.dive))) || (input.bite !== undefined && typeof input.bite !== 'boolean')) { error(client, '游動方向無效。'); return; }
+        if (!input || typeof input !== 'object' || typeof input.x !== 'number' || typeof input.y !== 'number' || !Number.isFinite(input.x) || !Number.isFinite(input.y) || typeof input.boost !== 'boolean' || (input.dive !== undefined && (typeof input.dive !== 'number' || !Number.isFinite(input.dive))) || (input.bite !== undefined && typeof input.bite !== 'boolean') || (input.atomicBreath !== undefined && typeof input.atomicBreath !== 'boolean')) { error(client, '游動方向無效。'); return; }
         if (input.biteTargetId !== undefined && !validBiteTargetId(input.biteTargetId)) { error(client, '咬擊目標無效。'); return; }
         const heading = input.heading as Record<string, unknown> | undefined;
         if (input.heading !== undefined && (!heading || typeof heading !== 'object' || typeof heading.x !== 'number' || typeof heading.y !== 'number' || !Number.isFinite(heading.x) || !Number.isFinite(heading.y) || (heading.depth !== undefined && (typeof heading.depth !== 'number' || !Number.isFinite(heading.depth))))) { error(client, '魚兒朝向無效。'); return; }
-        room.setInput(client.id, { x: input.x, y: input.y, dive: typeof input.dive === 'number' ? input.dive : 0, boost: input.boost, bite: input.bite === true, ...(input.biteTargetId !== undefined ? { biteTargetId: input.biteTargetId as string } : {}), ...(heading ? { heading: { x: heading.x as number, y: heading.y as number, depth: typeof heading.depth === 'number' ? heading.depth : 0 } } : {}) });
+        room.setInput(client.id, { x: input.x, y: input.y, dive: typeof input.dive === 'number' ? input.dive : 0, boost: input.boost, bite: input.bite === true, atomicBreath: input.atomicBreath === true, ...(input.biteTargetId !== undefined ? { biteTargetId: input.biteTargetId as string } : {}), ...(heading ? { heading: { x: heading.x as number, y: heading.y as number, depth: typeof heading.depth === 'number' ? heading.depth : 0 } } : {}) });
       } else if (message.type === 'adapt') {
         if (!room.chooseAdaptation(client.id, message.adaptation, message.runId)) error(client, '現在無法選擇生存專長；請確認已吃滿 3 餐、自由游動中，且這條命尚未選擇。');
       } else if (message.type === 'respawn' && receivedAt - client.lastRespawn > 1000) {

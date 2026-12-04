@@ -10,6 +10,8 @@ import { BioluminescenceRenderer } from './bioluminescence-renderer';
 import { CastNetModel } from './cast-net-model';
 import { createFishingBoat,type FishingBoatModel } from './surface-vessel-model';
 import { SurfaceActorsRenderer } from './surface-actors-renderer';
+import { createKaijuModel, animateKaiju, type KaijuAnimationRig } from './kaiju-model';
+import { KaijuBattleRenderer } from './kaiju-renderer';
 import { CreatureMotionTracker,creatureHitStrength } from './creature-motion';
 import { NpcHuntRenderer } from './npc-hunt-renderer';
 import { getDeepVisibility, localVisibilityLights } from './deep-visibility';
@@ -30,6 +32,7 @@ import { WORLD, HAZARD_RETRIEVE_SECONDS, FISHING_CAUGHT_ANIMATION_SECONDS, SEAGU
 type FishModel = Partial<SharkAnimationRig> & {
   group: THREE.Group; tail: THREE.Group; fins: THREE.Group[]; ring?: THREE.Mesh;
   species?: string;
+  kaijuRig?: KaijuAnimationRig;
   name?: HTMLDivElement; angle: number; mouth?: THREE.Mesh; body?: THREE.Mesh; lastMealId?: number; biteAt?: number; lastAttackId?: number; attackAt?: number; lastCarryOffset?: THREE.Vector3; wasAirborne?: boolean; waterTrail?: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>; lastAnchor?: THREE.Vector3; lastMouth?: THREE.Vector3; lastHookId?: string;
 };
 type BirdModel = { group: THREE.Group; wings: THREE.Group[]; angle: number };
@@ -81,6 +84,7 @@ export class OceanRenderer {
   private readonly ink: InkRenderer;
   private readonly bioluminescence: BioluminescenceRenderer;
   private readonly surfaceActors: SurfaceActorsRenderer;
+  private readonly kaijuBattle: KaijuBattleRenderer;
   private readonly predatorMotion = new CreatureMotionTracker();
   private readonly sharkMotion = new SharkMotionTracker();
   private readonly npcHunts: NpcHuntRenderer;
@@ -132,6 +136,7 @@ export class OceanRenderer {
     this.ink = new InkRenderer(this.actors);
     this.bioluminescence = new BioluminescenceRenderer(this.actors);
     this.surfaceActors=new SurfaceActorsRenderer(this.actors);
+    this.kaijuBattle=new KaijuBattleRenderer(this.actors,this.labels,window.matchMedia('(pointer: coarse)').matches);
     this.npcHunts=new NpcHuntRenderer(this.actors);
     this.rain = this.createRain(); this.scene.add(this.rain);
     this.camera.position.set(NURSERY_SCENE_ANCHOR.x, 530, NURSERY_SCENE_ANCHOR.z + 1130);
@@ -164,7 +169,7 @@ export class OceanRenderer {
     const previous = this.snapshot?.players.find(p => p.id === this.playerId);
     const next = snapshot?.players.find(p => p.id === playerId);
     if (previous && next && next.hp < previous.hp) this.damageUntil = performance.now() + 600;
-    if (!this.snapshot && snapshot) this.snapCamera = true;
+    if ((!this.snapshot && snapshot) || !!previous?.kaiju !== !!next?.kaiju) this.snapCamera = true;
     const modeChanged = !!this.snapshot !== !!snapshot;
     this.snapshot = snapshot; this.playerId = playerId; this.snapshotReceivedAt = performance.now();
     if (modeChanged) this.updateProjection();
@@ -188,7 +193,7 @@ export class OceanRenderer {
       this.npcHunts.clear();
       this.wounds.clear();
       this.bioluminescence.clear();
-      this.ink.clear();this.surfaceActors.clear();this.surfaceViewBlend=0;
+      this.ink.clear();this.surfaceActors.clear();this.kaijuBattle.clear();this.surfaceViewBlend=0;
     }
   }
 
@@ -234,7 +239,7 @@ export class OceanRenderer {
     this.observer.disconnect(); this.labels.remove();
     this.wounds.clear();
     this.sharkMotion.clear(); this.predatorMotion.clear();
-    this.marineLife.dispose();this.bioluminescence.dispose();this.surfaceActors.clear();this.npcHunts.dispose();
+    this.marineLife.dispose();this.bioluminescence.dispose();this.surfaceActors.clear();this.kaijuBattle.dispose();this.npcHunts.dispose();
     this.disposeObject(this.scene);
     this.renderer.dispose();
   }
@@ -480,6 +485,7 @@ export class OceanRenderer {
     if (meters > 200) waterColor.lerp(new THREE.Color('#061321'), Math.min(1, (meters - 200) / 950));
     waterColor.lerp(new THREE.Color('#071323'), (1 - daylight) * transmission * .82);
     const skyColor = new THREE.Color('#091522').lerp(new THREE.Color('#91bdc9'), daylight).lerp(new THREE.Color('#617986'), clouds * daylight * .75);
+    if (this.snapshot?.emergency) skyColor.lerp(new THREE.Color('#a37772'), .2);
     const aboveWater = THREE.MathUtils.smoothstep(this.camera.position.y, WATER_TOP - 2, WATER_TOP + 6);
     fog.color.copy(waterColor).lerp(skyColor, aboveWater);
     // The chase camera is already ~600 units behind the fish. Keep its own body and
@@ -543,11 +549,12 @@ export class OceanRenderer {
     for (const entity of [...snapshot.players, ...snapshot.predators]) {
       liveIds.add(entity.id);
       const isPlayer = 'alive' in entity;
+      const isKaiju = isPlayer && !!entity.kaiju;
       let model = this.fishModels.get(entity.id);
-      const playableSpecies = isPlayer ? entity.species ?? 'sea-bass' : entity.species??entity.kind;
+      const playableSpecies = isPlayer ? isKaiju ? 'kaiju' : entity.species ?? 'sea-bass' : entity.species??entity.kind;
       if (model && model.species !== playableSpecies) { this.removeModel(model); this.fishModels.delete(entity.id); model = undefined; }
       if (!model) {
-        model = isPlayer ? createPlayableFish(playableSpecies!,entity.color) : entity.kind==='shark'?createShark(playableSpecies,getSpecies(entity.species)?.color??'#789a9c'):this.createFish(getSpecies(entity.species)?.color??'#88769d',true,true);
+        model = isPlayer ? isKaiju ? createKaijuModel() : createPlayableFish(playableSpecies!,entity.color) : entity.kind==='shark'?createShark(playableSpecies,getSpecies(entity.species)?.color??'#789a9c'):this.createFish(getSpecies(entity.species)?.color??'#88769d',true,true);
         model.species=playableSpecies;
         model.group.position.copy(toWorld(entity)); this.fishModels.set(entity.id, model); this.actors.add(model.group);
         if (isPlayer) {
@@ -601,7 +608,7 @@ export class OceanRenderer {
         const safe=limitSharkOrientation({x:model.group.position.x+WORLD.width/2,y:model.group.position.z+WORLD.height/2,depth:WATER_TOP-model.group.position.y,size:entity.size,angle:-model.angle},{pitch,bank:swimming.bank},{playable:isPlayer,preservePitch:isPlayer});
         pitch=safe.pitch;bank=safe.bank;
       }
-      model.group.rotation.set(bank, model.angle + (birdStruggle ? Math.sin(time * 17) * .13 * effort : 0), pitch, 'YXZ');
+      model.group.rotation.set(isKaiju ? 0 : bank, model.angle + (birdStruggle ? Math.sin(time * 17) * .13 * effort : 0), isKaiju ? 0 : pitch, 'YXZ');
       model.group.scale.setScalar(entity.size);
       model.group.visible = !isPlayer || entity.alive || beingLifted || beingCarried || netLift;
       const outcomeRemaining = netLift ? NET_CAUGHT_ANIMATION_SECONDS - netResultAge : beingLifted ? FISHING_CAUGHT_ANIMATION_SECONDS - resultAge : failedCarry ? SEAGULL_CARRY_ANIMATION_SECONDS - birdResultAge : 1;
@@ -610,7 +617,7 @@ export class OceanRenderer {
       if(sharkRig&&swimming) {
         const pose=isPlayer&&!entity.alive?{...swimming,bodyAmplitude:0,tailAmplitude:0,finAngle:0,turn:0}:swimming;
         animateSharkRig(sharkRig,pose);
-      } else this.animateFish(model, time + entity.x * .04, isPlayer && (entity.boosting || !!entity.fishing || !!birdStruggle?.struggling || inNet));
+      } else if (!isKaiju) this.animateFish(model, time + entity.x * .04, isPlayer && (entity.boosting || !!entity.fishing || !!birdStruggle?.struggling || inNet));
       if(!isPlayer) {
         const hit=creatureHitStrength(entity.lastHitAt,this.visualTime);
         const state=creatureAttackPhase(entity),tint=new THREE.Color(state==='warning'?'#ffe6c2':state==='striking'?'#ffb3a1':'#ffffff').lerp(new THREE.Color('#f68f83'),hit);
@@ -635,14 +642,15 @@ export class OceanRenderer {
         if(entity.lastAttack && entity.lastAttack.id!==model.lastAttackId) {model.lastAttackId=entity.lastAttack.id;if(this.visualTime-entity.lastAttack.at<.5)model.attackAt=entity.lastAttack.at;}
         const attackAge=model.attackAt===undefined?Infinity:this.visualTime-model.attackAt;
         const attack=attackAge>=0&&attackAge<.38?Math.sin(attackAge/.38*Math.PI):0;
-        if(sharkRig)sharkRig.setJawPose(Math.min(1,bite*.45+attack*.85));
+        if(model.kaijuRig)animateKaiju(model.kaijuRig,time,entity.pitch??0,entity.boosting||target.distanceToSquared(model.group.position)>1,attack,!!entity.kaiju&&entity.kaiju.atomicUntil>this.visualTime);
+        else if(sharkRig)sharkRig.setJawPose(Math.min(1,bite*.45+attack*.85));
         else {
           if(model.mouth) {model.mouth.scale.set(1,1+bite*1.8+attack*2.8,1+bite*.3+attack*.6);model.mouth.position.x=(model.mouth.userData.restX??1.105)+attack*.14;}
           if(model.body) { const rest=model.body.userData.restScale as THREE.Vector3|undefined; model.body.scale.set((rest?.x??1.15)*(1+bite*.025+attack*.075),(rest?.y??.73)*(1+bite*.055),(rest?.z??.57)*(1+bite*.035)); }
           if(attack>0)model.tail.rotation.y+=Math.sin(attackAge*24)*attack*.2;
         }
         this.updateBreachEffects(entity, model, time);
-        if (model.name) model.name.textContent = entity.name + (entity.id === this.playerId ? ' · 你' : '') + (birdStruggle ? birdStruggle.exhausted ? ' · 正在恢復力氣' : birdStruggle.struggling ? ' · 努力掙扎中！' : ' · 被海鷗叼住了！' : entity.netCapture ? ' · 被網住了' : entity.fishing ? ' · 上鉤了！' : '');
+        if (model.name) model.name.textContent = entity.name + (entity.id === this.playerId ? ' · 你' : '') + (isKaiju ? ' · 哥吉拉' : birdStruggle ? birdStruggle.exhausted ? ' · 正在恢復力氣' : birdStruggle.struggling ? ' · 努力掙扎中！' : ' · 被海鷗叼住了！' : entity.netCapture ? ' · 被網住了' : entity.fishing ? ' · 上鉤了！' : '');
         if (entity.fishing) {
           model.lastAnchor = toWorld(entity.fishing.anchor);
           model.lastMouth = this.fishMouth(model);
@@ -666,14 +674,16 @@ export class OceanRenderer {
       const forward = new THREE.Vector3(Math.cos(this.chaseHeading), 0, Math.sin(this.chaseHeading));
       const right = new THREE.Vector3(-forward.z, 0, forward.x);
       const me = snapshot.players.find(player => player.id === this.playerId);
+      const monster = !!me?.kaiju;
       const escaping = me?.airborne && me.seagullEscape && this.visualTime - me.seagullEscape.at < 1.2;
       const failed = me?.airborneResult?.kind === 'seagull' && !me.alive && this.visualTime - me.airborneResult.at < SEAGULL_CARRY_ANIMATION_SECONDS;
       const showGrip = !!me?.seagullStruggle || !!escaping || !!failed;
-      const desiredCamera = target.clone().addScaledVector(forward, showGrip ? -350 : -590).addScaledVector(right, showGrip ? 155 : 95).add(new THREE.Vector3(0, showGrip ? 160 : 255, 0));
-      const desiredLook = target.clone().addScaledVector(forward, showGrip ? 22 : 125).add(new THREE.Vector3(0, showGrip ? 25 : 16, 0));
+      const monsterDistance = this.width / this.height < .8 ? 1300 : 1000;
+      const desiredCamera = target.clone().addScaledVector(forward, monster ? -monsterDistance : showGrip ? -350 : -590).addScaledVector(right, monster ? 200 : showGrip ? 155 : 95).add(new THREE.Vector3(0, monster ? 430 : showGrip ? 160 : 255, 0));
+      const desiredLook = target.clone().addScaledVector(forward, monster ? 320 : showGrip ? 22 : 125).add(new THREE.Vector3(0, monster ? 110 : showGrip ? 25 : 16, 0));
       const fishingLift = me?.fishingResult?.kind === 'caught' && !me.alive && this.visualTime - me.fishingResult.at < FISHING_CAUGHT_ANIMATION_SECONDS;
       const netLift = me?.netResult?.kind === 'caught' && !me.alive;
-      const naturallyAbove = !!me?.airborne || !!me?.seagullStruggle || !!failed || !!fishingLift || !!netLift || (!!me?.netCapture && (me.depth ?? 260) < 30);
+      const naturallyAbove = monster || !!me?.airborne || !!me?.seagullStruggle || !!failed || !!fishingLift || !!netLift || (!!me?.netCapture && (me.depth ?? 260) < 30);
       const rammedBoat=me?.alive&&(me.depth??260)<140&&!me.fishing&&!me.netCapture&&!me.seagullStruggle?snapshot.boats?.find(boat=>boat.rammedBy===me.id&&(boat.state==='rocking'||boat.state==='capsizing'||boat.state==='capsized'&&boat.age<1.1)):undefined;
       if(rammedBoat)this.surfaceViewTarget.copy(toWorld(rammedBoat)).add(new THREE.Vector3(0,42,0));
       this.surfaceViewBlend+=(Number(!!rammedBoat)-this.surfaceViewBlend)*(1-Math.exp(-dt*(rammedBoat?6:3)));
@@ -700,6 +710,7 @@ export class OceanRenderer {
     }
     this.marineLife.update(snapshot.foods, time, dt, this.camera.position,this.visualTime-snapshot.time,snapshot.time);
     this.camera.updateMatrixWorld();
+    this.kaijuBattle.update(snapshot,this.visualTime,dt,this.camera);
     this.npcHunts.update(snapshot,this.camera,id=>this.marineLife.getPosition(id)??this.fishModels.get(id)?.group.position.clone());
     this.wounds.update(snapshot,this.visualTime,this.camera.position,this.renderer.getPixelRatio());
     this.ink.update(snapshot.inkClouds ?? [], this.visualTime - snapshot.time, this.visualTime, this.camera, this.height, this.renderer.getPixelRatio());
@@ -1096,6 +1107,7 @@ export class OceanRenderer {
   private updateLabels(): void {
     const rect = this.canvas.getBoundingClientRect();
     const me=this.snapshot!.players.find(player=>player.id===this.playerId);
+    this.kaijuBattle.updateLabels(this.camera,this.width,this.height,rect.left,rect.top,me);
     const target=me?availableHuntTargets(me,this.snapshot!).find(target=>target.id===this.huntView.targetId):undefined;
     const hunted=target&&me&&!isHuntTargetObscured(me,target,this.snapshot!)?target:this.snapshot!.seagulls?.find(bird=>bird.id===this.huntView.targetId);
     this.huntReticle.hidden = !hunted;
@@ -1114,7 +1126,7 @@ export class OceanRenderer {
     }
     for (const model of this.fishModels.values()) {
       if (!model.name) continue;
-      const point = model.group.position.clone(); point.y -= model.group.scale.x * .95 + 14;
+      const point = model.group.position.clone(); point.y += model.kaijuRig ? model.group.scale.x * 1.9 : -(model.group.scale.x * .95 + 14);
       point.project(this.camera);
       const visible = model.group.visible && point.z < 1 && Math.abs(point.x) < 1.1 && Math.abs(point.y) < 1.1;
       model.name.style.display = visible ? '' : 'none';

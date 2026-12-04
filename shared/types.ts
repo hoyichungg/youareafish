@@ -1,5 +1,6 @@
 import type { RunChallenges } from './challenges';
 import type { AdaptationId } from './adaptations';
+import type { KaijuState, EmergencyState, MilitaryUnit, MilitaryProjectile, KaijuBlast } from './kaiju';
 
 export const WORLD = { width: 32000, height: 21000 } as const;
 export const MAX_PLAYERS = 12;
@@ -24,6 +25,7 @@ export type FishingState = {
 export type AttackEvent = { id: number; at: number; kind: 'miss' | 'hit' | 'kill' | 'eat'; targetId?: string; targetKind?: 'seagull' | 'castaway' | 'meat' | 'bait'; species?: string; damage?: number; targetHp?: number; targetMaxHp?: number };
 export type ProfileView = { id: string; revision: number; coins: number; lifetimeXp: number; unlockedSpecies: string[]; discoveredSpecies?: string[] };
 export type Player = Vec & {
+  kaiju?: KaijuState;
   id: string; name: string; color: string; angle: number; size: number;
   food: number; stage: number; hp: number; stamina: number;
   alive: boolean; boosting: boolean; invulnerable: number;
@@ -97,8 +99,8 @@ export type Hazard = Vec & {
   boatId?: string;
 };
 export type OceanEvent = { kind: 'calm' | 'current' | 'feeding' | 'fishing'; title: string; description: string; remaining: number; direction: Vec };
-export type RoomSnapshot = { room: string; public: boolean; tick: number; time: number; players: Player[]; foods: Food[]; predators: Predator[]; hazards: Hazard[]; event: OceanEvent; seagulls?: Seagull[]; inkClouds?: InkCloud[]; boats?: Boat[]; castaways?: Castaway[]; weather?: { kind: 'clear' | 'overcast' | 'storm'; remaining: number; intensity: number; direction: Vec }; daylight?: number };
-export type InputState = { x: number; y: number; boost: boolean; dive?: number; heading?: Vec; bite?: boolean; biteTargetId?: string };
+export type RoomSnapshot = { room: string; public: boolean; tick: number; time: number; players: Player[]; foods: Food[]; predators: Predator[]; hazards: Hazard[]; event: OceanEvent; seagulls?: Seagull[]; inkClouds?: InkCloud[]; boats?: Boat[]; castaways?: Castaway[]; emergency?: EmergencyState; military?: MilitaryUnit[]; projectiles?: MilitaryProjectile[]; kaijuBlasts?: KaijuBlast[]; weather?: { kind: 'clear' | 'overcast' | 'storm'; remaining: number; intensity: number; direction: Vec }; daylight?: number };
+export type InputState = { x: number; y: number; boost: boolean; dive?: number; heading?: Vec; bite?: boolean; biteTargetId?: string; atomicBreath?: boolean };
 export type ClientMessage =
   | { type: 'join'; name: string; color: string; mode: 'quick' | 'create' | 'join'; room?: string; profileToken?: string; species?: string }
   | { type: 'input'; input: InputState }

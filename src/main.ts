@@ -9,6 +9,9 @@ import { combatMarkup, CombatFeedback } from './combat-feedback';
 import { challengesMarkup, challengeSummaryMarkup, ChallengesHud } from './challenges';
 import { AdaptationPicker } from './adaptations';
 import { canChooseAdaptation, getAdaptation } from '../shared/adaptations';
+import { KaijuHud } from './kaiju-hud';
+import { KaijuControls } from './kaiju-controls';
+import { getPlayerMaxHp } from '../shared/kaiju';
 import { MobileControls } from './mobile-controls';
 import { MOBILE_CONTROLS_QUERY, mobileControlInstruction } from './control-instructions';
 import { ProfileClient, type ProfileState } from './profile-client';
@@ -19,7 +22,7 @@ import { catalogShortcut } from './catalog-shortcut';
 import { getPlayableFish } from '../shared/playable-fish';
 import { OceanAudio } from './audio';
 import { remember, saved, saveRun } from './progress';
-import { PALETTE, STAGES, PLAYER_MAX_HP, FISHING_CAUGHT_ANIMATION_SECONDS, SEAGULL_CARRY_ANIMATION_SECONDS, NET_CAUGHT_ANIMATION_SECONDS, type ClientMessage, type Player, type RoomSnapshot, type ServerMessage } from '../shared/types';
+import { PALETTE, STAGES, FISHING_CAUGHT_ANIMATION_SECONDS, SEAGULL_CARRY_ANIMATION_SECONDS, NET_CAUGHT_ANIMATION_SECONDS, type ClientMessage, type Player, type RoomSnapshot, type ServerMessage } from '../shared/types';
 
 import { depthToMeters, getSpecies } from '../shared/ecology';
 import { explorationMarkup, ExplorationHud } from './exploration';
@@ -74,9 +77,9 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   ${marineCatalogMarkup}
   ${fishSelectionDialogMarkup}
   <dialog id="settings-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">FIND YOUR OCEAN</span><h2>連到同一片海</h2><p class="dialog-intro">與朋友填入相同的伺服器網址，再用邀請碼會合。留空使用目前的本機海域。</p><form id="settings-form"><label class="field-label" for="server-input">遊戲伺服器網址</label><input id="server-input" type="url" placeholder="wss://your-server.example/ws" autocomplete="off"/><p id="settings-error" class="error" role="alert"></p><p class="guide-note">變更連線設定會離開目前海域，回到首頁。網際網路連線請使用 wss:// 加密網址。</p><button type="submit" class="primary-button">儲存設定 ${arrow}</button></form></dialog>
-  <dialog id="help-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">SURVIVAL GUIDE / 生存手冊</span><h2>小魚的生存指南</h2><p class="dialog-intro">不用成為海裡最大的一條，先活過這一刻。</p><div class="guide-grid"><div><span>↗</span><h3>自由游動</h3><p>W／↑ 沿魚頭方向前進，S／↓ 慢慢後退；一起按會煞停。A/D／←→ 原地左右轉頭。按住滑鼠拖曳只調整朝向：往上抬頭、往下低頭；再按 W 才會游動。手機用左下搖桿：上推前進、下拉慢退、左右轉向，放開停止；右側海景拖曳只調整朝向，往上抬頭、往下低頭。</p></div><div><span>✦</span><h3>吃飽就長大</h3><p>短按 F 或滑鼠左鍵咬一口；長按 F，或手機點一下「追咬」，會鎖定前方的活物、肉塊或已入水的鉤餌，幫你對準、靠近並減速咬住。鍵盤放開立即停；手機再點「停止追咬」取消，吃完也會自動停止。WASD、搖桿、方向鍵或手動拖曳會接管，想再追咬先放開 F 再按。打敗後繼續按住可吃原目標的肉，場上的肉也能直接按住 F 收取，吃完就停；毒肉不會自動追收。任何大小都能挑戰，大魚也可能反擊；選中鉤餌時會標明上鉤風險，咬下就會上鉤。</p></div><div><span>〰</span><h3>留點力氣逃命</h3><p>空白鍵／Shift 沿魚頭方向衝刺；耗盡後鬆開並恢復至少 20% 體力。朝水面衝刺能躍出海面。被海鷗叼住時有 8 秒掙扎：按住衝刺累積進度，放開恢復體力；滿 100% 就能掉回海裡！咬鉤後朝遠離魚線的方向游，收線時省力、鬆線時衝刺，磨損 100% 就能掙脫。</p></div><div><span>⌁</span><h3>有些東西別碰</h3><p>觀察漁夫拋投、網具入水與下沉的動作。下沉時離開網的外緣；開始收口後，向下穿過尚開的底口。網口收緊後會連魚帶網拉向水面。鯊魚靠近會咬傷；咬鉤後若被拖到水面，就會被釣走。章魚噴出的墨霧可干擾遠距追蹤，趁機拉開距離；近身仍會被咬傷。</p></div></div><p class="guide-note">任何體型都能往東側陸坡與裂谷下潛；深海的敵對生物會主動攻擊，小魚尤其危險。暴風使淺層水流增強，夜間會有生物上浮覓食。朋友是同伴，彼此不互相傷害。右側「海洋挑戰」會記錄本命的覓食、飲食多樣性與深潛往返，完成自動獲得金幣；重生後可再次挑戰。吃滿 3 餐無毒戰利品後，可在同一卡片選擇生存專長：省力尾鰭、銳利咬擊或高效消化。每條命只能選一種；選擇時海洋仍繼續運作，先找到安全位置。</p><button class="primary-button close-help">準備好出發了 ${arrow}</button></dialog>
+  <dialog id="help-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">SURVIVAL GUIDE / 生存手冊</span><h2>小魚的生存指南</h2><p class="dialog-intro">不用成為海裡最大的一條，先活過這一刻。</p><div class="guide-grid"><div><span>↗</span><h3>自由游動</h3><p>W／↑ 沿魚頭方向前進，S／↓ 慢慢後退；一起按會煞停。A/D／←→ 原地左右轉頭。按住滑鼠拖曳只調整朝向：往上抬頭、往下低頭；再按 W 才會游動。手機用左下搖桿：上推前進、下拉慢退、左右轉向，放開停止；右側海景拖曳只調整朝向，往上抬頭、往下低頭。</p></div><div><span>✦</span><h3>吃飽就長大</h3><p>短按 F 或滑鼠左鍵咬一口；長按 F，或手機點一下「追咬」，會鎖定前方的活物、肉塊或已入水的鉤餌，幫你對準、靠近並減速咬住。鍵盤放開立即停；手機再點「停止追咬」取消，吃完也會自動停止。WASD、搖桿、方向鍵或手動拖曳會接管，想再追咬先放開 F 再按。打敗後繼續按住可吃原目標的肉，場上的肉也能直接按住 F 收取，吃完就停；毒肉不會自動追收。任何大小都能挑戰，大魚也可能反擊；選中鉤餌時會標明上鉤風險，咬下就會上鉤。</p></div><div><span>☢</span><h3>吃掉人類，化身哥吉拉</h3><p>長大到能撞船後，從船底向上衝刺撞翻漁船，咬倒落水船員並吃下肉塊，就會突變成哥吉拉。軍方每 45 秒升級：船艦 → 直升機 → 坦克車 → 戰鬥機 → 潛水艇，之後持續增援直到你死亡。按 F／點手機「揮擊」攻擊近處目標；按 E／點「原子吐息」向面朝方向發射範圍攻擊，冷卻 8 秒。拖曳抬頭攻擊空中單位、低頭攻擊海中單位。砲火與巨獸攻擊會波及附近所有玩家，普通魚也要閃避！</p></div><div><span>〰</span><h3>留點力氣逃命</h3><p>空白鍵／Shift 沿魚頭方向衝刺；耗盡後鬆開並恢復至少 20% 體力。朝水面衝刺能躍出海面。被海鷗叼住時有 8 秒掙扎：按住衝刺累積進度，放開恢復體力；滿 100% 就能掉回海裡！咬鉤後朝遠離魚線的方向游，收線時省力、鬆線時衝刺，磨損 100% 就能掙脫。</p></div><div><span>⌁</span><h3>有些東西別碰</h3><p>觀察漁夫拋投、網具入水與下沉的動作。下沉時離開網的外緣；開始收口後，向下穿過尚開的底口。網口收緊後會連魚帶網拉向水面。鯊魚靠近會咬傷；咬鉤後若被拖到水面，就會被釣走。章魚噴出的墨霧可干擾遠距追蹤，趁機拉開距離；近身仍會被咬傷。</p></div></div><p class="guide-note">任何體型都能往東側陸坡與裂谷下潛；深海的敵對生物會主動攻擊，小魚尤其危險。暴風使淺層水流增強，夜間會有生物上浮覓食。平常玩家不互相傷害；一旦有人突變，軍方砲火與巨獸攻擊會波及附近所有玩家。右側「海洋挑戰」會記錄本命的覓食、飲食多樣性與深潛往返，完成自動獲得金幣；重生後可再次挑戰。吃滿 3 餐無毒戰利品後，可在同一卡片選擇生存專長：省力尾鰭、銳利咬擊或高效消化。每條命只能選一種；選擇時海洋仍繼續運作，先找到安全位置。</p><button class="primary-button close-help">準備好出發了 ${arrow}</button></dialog>
   <dialog id="room-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">SWIM TOGETHER</span><h2>找到朋友的那片海</h2><p class="dialog-intro">輸入朋友分享的海域邀請碼。</p><form id="room-form"><label class="field-label" for="room-input">海域邀請碼</label><input id="room-input" maxlength="5" minlength="5" required placeholder="例如 CORAL" autocomplete="off"/><button class="primary-button" type="submit">加入好友 ${arrow}</button><p class="error" id="room-error" role="alert"></p></form></dialog>
-  <dialog id="death-dialog"><span class="dialog-eyebrow">EVERY END IS A NEW TIDE</span><div class="end-fish">${fishIcon}</div><h2>這趟冒險，告一段落。</h2><p class="dialog-intro" id="death-reason"></p><div class="run-stats"><div><b id="end-time"></b><span>存活時間</span></div><div><b id="end-food"></b><span>成長點數</span></div><div><b id="end-best"></b><span>本機最佳成長</span></div></div><div class="end-currency"><div><b id="end-run-coins">+0</b><small>本局金幣</small></div><div><b id="end-coins">—</b><small>可用金幣</small></div><div><b id="end-xp">—</b><small>累積經驗</small></div></div>${challengeSummaryMarkup}${publicPlaytestNotice}<button class="primary-button" id="respawn-button">再次出發 ${arrow}</button><button class="text-button" id="change-fish-after-death">換一種魚再出發</button><button class="text-button" id="home-button">回到海面</button></dialog>
+  <dialog id="death-dialog"><span class="dialog-eyebrow">EVERY END IS A NEW TIDE</span><div class="end-fish">${fishIcon}</div><h2>這趟冒險，告一段落。</h2><p class="dialog-intro" id="death-reason"></p><div class="run-stats"><div><b id="end-time"></b><span>存活時間</span></div><div><b id="end-food"></b><span>成長點數</span></div><div><b id="end-best"></b><span>本機最佳成長</span></div></div><p id="end-kaiju" class="guide-note" hidden></p><div class="end-currency"><div><b id="end-run-coins">+0</b><small>本局金幣</small></div><div><b id="end-coins">—</b><small>可用金幣</small></div><div><b id="end-xp">—</b><small>累積經驗</small></div></div>${challengeSummaryMarkup}${publicPlaytestNotice}<button class="primary-button" id="respawn-button">再次出發 ${arrow}</button><button class="text-button" id="change-fish-after-death">換一種魚再出發</button><button class="text-button" id="home-button">回到海面</button></dialog>
   <dialog id="disconnect-dialog"><span class="dialog-eyebrow">CONNECTION LOST</span><h2>暫時迷失在洋流裡。</h2><p class="dialog-intro" id="disconnect-message">與海域的連線中斷了。重新加入將從新的小魚開始。</p><button class="primary-button" id="reconnect-button">重新加入 ${arrow}</button><button class="text-button" id="disconnect-home">回到海面</button></dialog>
 `;
 
@@ -95,6 +98,8 @@ function createRenderer(): OceanRenderer {
 const renderer = createRenderer();
 const controls = new SwimControls();
 const hunt = new HuntAssist();
+const kaijuControls = new KaijuControls();
+const kaijuHud = new KaijuHud($('hud'), requestAtomicBreath);
 let huntView: HuntView = {phase:'idle'};
 let lastSnapshotReceivedAt = -Infinity;
 const exploration = new ExplorationHud();
@@ -194,6 +199,7 @@ const timeText = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:
 const send = (message: ClientMessage) => { if(socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); };
 function resetInput(player = snapshot?.players.find(p => p.id === playerId),preserveAirBite=false) {
   resettingInput = true;
+  kaijuControls.reset();
   const capturedId = pointer?.id; pointer = null; touchBoost = false;
   mobileHunt = false; controls.clearBite('TouchBite'); mobileControls?.reset();
   if (capturedId !== undefined && canvas.hasPointerCapture(capturedId)) canvas.releasePointerCapture(capturedId);
@@ -229,7 +235,7 @@ function releaseBiteControl(code: string): void {
     if(active&&!anyDialog()) {
       let input=controls.step(0,touchBoost);
       const player=snapshot?.players.find(candidate=>candidate.id===playerId);
-      if(player&&snapshot&&performance.now()-lastSnapshotReceivedAt<=350) {
+      if(player&&!player.kaiju&&snapshot&&performance.now()-lastSnapshotReceivedAt<=350) {
         const result=hunt.update(player,snapshot,input,controls.getHuntIntent(),0);
         input=result.input;huntView=result.view;renderer.setHuntView(huntView);
         exploration.updateNearby(player,snapshot,huntView);
@@ -270,7 +276,7 @@ function join(mode: 'quick'|'create'|'join', room?: string) {
   const profile=profileClient.getState();
   if(!profileReady()) { $('connection-error').textContent='請先讀取海洋紀錄，再選擇已解鎖的魚種。'; return; }
   if (!recovering) ownsPrivateRoom = mode === 'create';
-  closeDialogs(); $('connection-error').textContent = ''; setLoading(true); previousPlayer = null; ended = false; lastHurtSound = -10; exploration.reset(); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); resetInput();
+  closeDialogs(); $('connection-error').textContent = ''; setLoading(true); previousPlayer = null; ended = false; lastHurtSound = -10; exploration.reset(); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); kaijuHud.reset(); resetInput();
   const name = $<HTMLInputElement>('player-name').value.trim() || '無名小魚'; remember('name', name);
   lastJoin = {type:'join',name,color,mode,room,profileToken:profile.token,species:profile.selected};
   const oldSocket = socket; socket = null; oldSocket?.close();
@@ -308,7 +314,7 @@ function showJoinError(message: string) { clearTimeout(joinTimeout); setLoading(
 function goHome() {
   setMobileDetails(false, false);
   respawning=false;clearTimeout(respawnTimeout);
-  intentionalClose = true; recovering = false; ownsPrivateRoom = false; clearTimeout(joinTimeout); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); resetInput(); socket?.close(); socket = null; active = false; snapshot = null; playerId = null; previousPlayer = null; ended = false;
+  intentionalClose = true; recovering = false; ownsPrivateRoom = false; clearTimeout(joinTimeout); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); kaijuHud.reset(); resetInput(); socket?.close(); socket = null; active = false; snapshot = null; playerId = null; previousPlayer = null; ended = false;
   setLoading(false); closeDialogs(); renderer.setState(null,null); $('landing').hidden = false; $('hud').hidden = true; document.body.classList.remove('playing', 'hooked', 'fishing-urgent', 'surface-near', 'gull-carried', 'poisoned', 'netted'); exploration.reset(); $('fishing-panel').hidden = true; $('seagull-panel').hidden = true; $('surface-status').hidden = true; $('connection-error').textContent = '';
 }
 function updateSeagullHud(player: Player) {
@@ -403,13 +409,17 @@ function updateSurfaceStatus(player:Player): void {
 }
 function updateHud() {
   const player = snapshot?.players.find(p => p.id === playerId); if(!player || !snapshot) return;
+  if(player.kaiju&&!previousPlayer?.kaiju) { resetInput(player); audio.note('grow'); toast('哥吉拉覺醒！軍方已出動，原子吐息也會波及其他玩家。'); }
+  kaijuHud.update(player, snapshot);
+  document.querySelector('.control-tip > span')!.textContent = player.kaiju ? '前進 · A/D 轉向 · F 揮擊 · E 原子吐息' : '前進 · S 慢退 · A/D 轉向 · 長按 F 追咬／收肉';
+  $('touch-look-tip').textContent = player.kaiju ? '左手游動 · 右側拖曳瞄準 · 吐息會波及其他玩家' : '左手游動 · 右側拖曳抬頭／下潛';
   if((previousPlayer?.alive&&!player.alive)||(player.fishing&&!previousPlayer?.fishing)||(player.netCapture&&!previousPlayer?.netCapture)||(player.seagullStruggle&&!previousPlayer?.seagullStruggle))resetInput(player);
   else if(player.airborne&&!previousPlayer?.airborne)resetInput(player,!player.seagullEscape);
-  $('hud-name').textContent = player.name; $('hud-stage').textContent = `${getPlayableFish(player.species)?.name??'海鱸'} · ${STAGES[player.stage].name}`; $('hud-level').textContent = String(player.stage + 1).padStart(2,'0');
+  $('hud-name').textContent = player.name; $('hud-stage').textContent = player.kaiju ? '哥吉拉 · 巨獸突變' : `${getPlayableFish(player.species)?.name??'海鱸'} · ${STAGES[player.stage].name}`; $('hud-level').textContent = String(player.stage + 1).padStart(2,'0');
   document.documentElement.style.setProperty('--player-color', player.color);
-  const hp=Math.max(0,Math.min(PLAYER_MAX_HP,player.hp));
-  $('health-value').textContent = `${Math.ceil(hp)} / ${PLAYER_MAX_HP}`; $('health-bar').style.width=`${hp/PLAYER_MAX_HP*100}%`;
-  $('health-meter').setAttribute('aria-valuenow',String(Math.round(hp))); $('health-meter').classList.toggle('low',hp<30);
+  const maxHp = getPlayerMaxHp(player), hp=Math.max(0,Math.min(maxHp,player.hp));
+  $('health-value').textContent = `${Math.ceil(hp)} / ${maxHp}`; $('health-bar').style.width=`${hp/maxHp*100}%`;
+  $('health-meter').setAttribute('aria-valuenow',String(Math.round(hp))); $('health-meter').setAttribute('aria-valuemax',String(maxHp)); $('health-meter').classList.toggle('low',hp<maxHp*.3);
   $('food-count').textContent = `${player.food} 成長點數`;
   $('hud-run-coins').textContent=`+${player.runCoins??0} ◈`; $('end-run-coins').textContent=`+${player.runCoins??0}`;
   $('poison-status').hidden=!player.poison; document.body.classList.toggle('poisoned',!!player.poison);
@@ -417,7 +427,7 @@ function updateHud() {
   if(player.poison&&!previousPlayer?.poison) toast('吃到有毒河魨了！毒素正在持續扣血。');
   const base = STAGES[player.stage].min, next = STAGES[player.stage + 1]?.min;
   $('growth-bar').style.width = `${next ? Math.min(100, (player.food-base)/(next-base)*100) : 100}%`;
-  $('growth-label').textContent = next ? `${player.food-base} / ${next-base}` : '已成為海洋傳說';
+  $('growth-label').textContent = player.kaiju ? '巨獸覺醒 · 持續生存直到死亡' : next ? `${player.food-base} / ${next-base}` : '已成為海洋傳說';
   $('stamina-bar').style.width = `${player.stamina}%`; $('stamina-bar').classList.toggle('low',player.stamina < 20);
   const boostExhausted=!!player.boostExhausted&&!player.fishing&&!player.netCapture&&!player.seagullStruggle;
   const boostText=boostExhausted?'鬆開衝刺並恢復體力':'加速游動';
@@ -431,7 +441,7 @@ function updateHud() {
     : snapshot.event.kind === 'calm' && weather?.kind === 'overcast' && weather.remaining <= 12
       ? { title: '暴風將至', description: '烏雲正在聚集，準備往較深處避開風浪。', remaining: weather.remaining }
       : snapshot.event;
-  $('ocean-event').hidden=snapshot.event.kind==='fishing';
+  $('ocean-event').hidden=snapshot.event.kind==='fishing'||!!snapshot.emergency;
   $('event-title').textContent = displayedEvent.title;
   $('event-description').textContent = displayedEvent.description;
   $('event-time').textContent = `${Math.ceil(displayedEvent.remaining)}s`;
@@ -456,7 +466,7 @@ function updateHud() {
   $('leaderboard').replaceChildren(...ranking.map((p,i) => { const li = document.createElement('li'); if(p.id === playerId) li.classList.add('self'); const index = document.createElement('span'); index.textContent = String(i+1).padStart(2,'0'); const name = document.createElement('b'); name.textContent = p.name + (p.id === playerId ? '（你）' : '') + (!p.alive ? ' · 休息中' : ''); const score = document.createElement('small'); score.textContent = `${p.food}`; li.append(index,name,score); return li; }));
   if(previousPlayer) { if(player.food > previousPlayer.food) audio.note('eat'); if(player.hp < previousPlayer.hp - 1 && snapshot.time-lastHurtSound>.4) { lastHurtSound=snapshot.time; audio.note('hurt'); document.body.classList.add('hurt'); setTimeout(()=>document.body.classList.remove('hurt'),350); } if(player.stage > previousPlayer.stage) { audio.note('grow'); toast(`長大了！${STAGES[player.stage].name} · 體型與咬擊力量提升`); } }
   const captureAnimation = (player.netResult?.kind==='caught'&&snapshot.time-player.netResult.at<NET_CAUGHT_ANIMATION_SECONDS) || (player.fishingResult?.kind === 'caught' && snapshot.time - player.fishingResult.at < FISHING_CAUGHT_ANIMATION_SECONDS) || (player.airborneResult?.kind === 'seagull' && snapshot.time - player.airborneResult.at < SEAGULL_CARRY_ANIMATION_SECONDS);
-  if(!player.alive && !ended && !captureAnimation) { ended = true; resetInput(); const best = saveRun(player.food,player.survived); $('death-reason').textContent = player.deathReason || '大海記得你的冒險，再試一次吧。'; $('end-time').textContent = timeText(player.survived); $('end-food').textContent = `${player.food}`; $('end-best').textContent = `${best.food}`; closeDialogs(); showDialog('death-dialog'); }
+  if(!player.alive && !ended && !captureAnimation) { ended = true; resetInput(); const best = saveRun(player.food,player.survived); $('death-reason').textContent = player.deathReason || '大海記得你的冒險，再試一次吧。'; $('end-time').textContent = timeText(player.survived); $('end-food').textContent = `${player.food}`; $('end-kaiju').hidden = !player.kaiju; if(player.kaiju) $('end-kaiju').textContent = `巨獸生存 ${timeText(player.survived - (player.kaiju.startedAt - player.joinedAt))} · 擊毀軍備 ${player.kaiju.kills}`; $('end-best').textContent = `${best.food}`; closeDialogs(); showDialog('death-dialog'); }
   if(player.alive && ended) { ended = false; closeDialogs(); canvas.focus(); toast('新的小魚，新的冒險。'); }
   previousPlayer = {...player};
 }
@@ -483,7 +493,8 @@ window.addEventListener('keydown', event => {
   const editable = event.target instanceof Element && !!event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
   const action = catalogShortcut(event, editable, $<HTMLDialogElement>('catalog-dialog').open, dialogs().some(dialog => dialog.open && dialog.id !== 'catalog-dialog'));
   if (action) { event.preventDefault(); if (action === 'open') catalog.open(); else catalog.close(); return; }
-  if(!active || anyDialog()) return;
+  if(!active || anyDialog() || editable) return;
+  if(event.code === 'KeyE') { event.preventDefault(); if(!event.repeat) requestAtomicBreath(); return; }
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight','KeyF'].includes(event.code)) { event.preventDefault(); if (!event.repeat) {if(event.code!=='Space'&&!event.code.startsWith('Shift'))stopMobileHunt();controls.press(event.code);if(event.code!=='Space'&&!event.code.startsWith('Shift'))takeManualControl();} }
   if(event.code === 'Escape') showDialog('help-dialog');
 });
@@ -523,7 +534,7 @@ mobileControls = new MobileControls({
 $('touch-bite').onclick = () => {
   if (!canUseMobileControls()) return;
   const player=snapshot?.players.find(p=>p.id===playerId);
-  if (player?.airborne) { stopMobileHunt(); controls.press('TouchBite'); controls.release('TouchBite'); sendCurrentInput(); return; }
+  if (player?.kaiju || player?.airborne) { stopMobileHunt(); controls.press('TouchBite'); controls.release('TouchBite'); sendCurrentInput(); return; }
   if (mobileHunt) { stopMobileHunt(); sendCurrentInput(); return; }
   mobileControls!.suspendSteering(); controls.setTouch(0,0,false);
   clearHunt(); controls.clearBite('TouchBite'); controls.press('TouchBite'); mobileHunt=true;
@@ -531,6 +542,11 @@ $('touch-bite').onclick = () => {
   $('touch-bite').setAttribute('aria-label','停止自動追咬');
   canvas.focus(); sendCurrentInput();
 };
+function requestAtomicBreath(): void {
+  const player = snapshot?.players.find(p => p.id === playerId);
+  if (!active || anyDialog() || document.hidden || !player || !snapshot || performance.now()-lastSnapshotReceivedAt>350) return;
+  if (kaijuControls.requestAtomic(player, snapshot.time)) { canvas.focus(); sendControlledInput(0); }
+}
 function sendControlledInput(dt: number): void {
   if(!active || anyDialog() || document.hidden) return;
   const player = snapshot?.players.find(p => p.id === playerId);
@@ -538,9 +554,9 @@ function sendControlledInput(dt: number): void {
   const stale=performance.now()-lastSnapshotReceivedAt>350;
   if(stale)stopMobileHunt();
   const base=controls.step(dt,touchBoost);
-  if(stale||player.fishing||player.netCapture||player.seagullStruggle||player.airborne)controls.cancelHunt();
-  const result=stale?{input:base,view:{phase:'idle'} as HuntView,steering:false}:hunt.update(player,snapshot!,base,controls.getHuntIntent(),dt);
-  if(stale)hunt.reset();
+  if(stale||player.kaiju||player.fishing||player.netCapture||player.seagullStruggle||player.airborne)controls.cancelHunt();
+  const result=stale||player.kaiju?{input:base,view:{phase:'idle'} as HuntView,steering:false}:hunt.update(player,snapshot!,base,controls.getHuntIntent(),dt);
+  if(stale||player.kaiju)hunt.reset();
   if(result.steering)controls.adoptHeading(result.input.heading);
   if (mobileHunt && ['finished','lost','manual'].includes(result.view.phase)) {
     stopMobileHunt();
@@ -549,9 +565,10 @@ function sendControlledInput(dt: number): void {
   }
   huntView=result.view;renderer.setHuntView(huntView);
   exploration.updateNearby(player,snapshot!,huntView);
-  $('touch-bite').querySelector('span')!.textContent=mobileHunt?'停止追咬':player.airborne?'咬海鷗':'追咬';
+  $('touch-bite').querySelector('span')!.textContent=player.kaiju?'揮擊':mobileHunt?'停止追咬':player.airborne?'咬海鷗':'追咬';
+  $('touch-bite').setAttribute('aria-label',player.kaiju?'揮擊前方軍備與玩家':mobileHunt?'停止自動追咬':'點一下自動追咬，再點取消');
   if((huntView.phase==='approaching'||huntView.phase==='collecting')&&player.lastAttack?.kind==='miss')$('combat-feedback').hidden=true;
-  send({type:'input',input:result.input});
+  send({type:'input',input:kaijuControls.apply(result.input,player,dt,stale)});
 }
 let previousInputTime = performance.now();
 setInterval(()=>{const now=performance.now(),dt=(now-previousInputTime)/1000;previousInputTime=now;sendControlledInput(dt);},50);
@@ -559,7 +576,7 @@ let frame = 0;
 function animate(now: number){renderer.render(now);frame=requestAnimationFrame(animate);} frame=requestAnimationFrame(animate);
 let lastControlWidth=window.innerWidth;
 window.addEventListener('resize',()=>{renderer.resize();if(window.innerWidth!==lastControlWidth){lastControlWidth=window.innerWidth;resetInput();}});
-window.addEventListener('pagehide',()=>{mobileControls?.destroy();cancelAnimationFrame(frame);socket?.close();catalog.destroy();catalogPreview.destroy();challenges.destroy();adaptations.destroy();renderer.destroy();});
+window.addEventListener('pagehide',()=>{mobileControls?.destroy();cancelAnimationFrame(frame);socket?.close();catalog.destroy();catalogPreview.destroy();challenges.destroy();adaptations.destroy();kaijuHud.destroy();renderer.destroy();});
 const invite = new URLSearchParams(location.search).get('room'); if(invite) $<HTMLInputElement>('room-input').value = invite.toUpperCase();
 $('settings-button').onclick = () => { $<HTMLInputElement>('server-input').value = saved('server'); $('settings-error').textContent = ''; showDialog('settings-dialog'); };
 $('settings-form').addEventListener('submit', event => {

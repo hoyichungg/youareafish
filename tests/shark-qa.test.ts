@@ -12,6 +12,8 @@ import { SharkMotionTracker, animateSharkRig, limitSharkOrientation } from '../s
 import { createPlayableFish } from '../src/player-fish-models.ts';
 import { attachHookTip, HOOK_TIP } from '../src/hook-geometry.ts';
 import { getInjuryResponseProfile } from '../shared/injury-response.ts';
+import { KAIJU_RULES, atomicOrigin } from '../shared/kaiju.ts';
+import { KaijuBattleRenderer } from '../src/kaiju-renderer.ts';
 import { aimAt } from './qa-combat-support.ts';
 
 // Exercise the production renderer without constructing a WebGL context. Only
@@ -20,6 +22,12 @@ if (typeof nodeModule.registerHooks === 'function') nodeModule.registerHooks({ l
 else nodeModule.register('data:text/javascript,' + encodeURIComponent("export async function load(url,context,next){if(url.endsWith('.css'))return {format:'module',source:'export default {}',shortCircuit:true};return next(url,context)}"), import.meta.url);
 
 type Rig = ReturnType<typeof createShark> & { species?: string };
+class RendererTestElement {
+  style: Record<string, unknown> = {}; hidden = false; textContent = ''; parent: RendererTestElement | null = null;
+  children: RendererTestElement[] = [];
+  append(...children: RendererTestElement[]) { for (const child of children) { child.parent = this; this.children.push(child); } }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); this.parent = null; }
+}
 const npcIds = ['shark', 'blue-shark', 'scalloped-hammerhead', 'tiger-shark', 'shortfin-mako', 'goblin-shark', 'bluntnose-sixgill-shark'];
 const position = (entity: Predator) => new THREE.Vector3(entity.x - WORLD.width / 2, 700 - (entity.depth ?? 260), entity.y - WORLD.height / 2);
 const makeShark = (species: string, id = species): Predator => ({ id, species, kind: 'shark', x: 14000, y: 10800, depth: Math.max(600, getSpecies(species)!.minDepth + 100), size: getSpecies(species)!.sizeRange[1], angle: 0, hp: 200, maxHp: 200 });
@@ -29,29 +37,32 @@ async function rendererHarness() {
   const actors = new THREE.Group(), camera = new THREE.PerspectiveCamera(48, 1, 5, 9000);
   camera.position.set(-2000, -1500, 300);
   const marineLife = new MarineSpeciesRenderer(actors);
+  const labels = new RendererTestElement();
+  const kaijuBattle = new KaijuBattleRenderer(actors, labels as unknown as HTMLElement);
   const none = () => {};
   const effect = () => ({ update: none, clear: none });
   const harness = Object.assign(Object.create(OceanRenderer.prototype), {
     actors, camera, marineLife, fishModels: new Map<string, Rig>(), playerId: null,
-    snapshot: null as RoomSnapshot | null, visualTime: 0, height: 720, weatherStrength: 0,
+    snapshot: null as RoomSnapshot | null, visualTime: 0, width: 1280, height: 720, weatherStrength: 0,
     predatorMotion: new CreatureMotionTracker(), sharkMotion: new SharkMotionTracker(),
     birdModels: new Map(), waterEffects: new Map(), hazardModels: new Map(), fishingEffects: new Map(),
     lastFishingResults: new Map(), lastAirborneResults: new Map(),
-    attractGroup: new THREE.Group(), labels: { style: {} }, surfaceViewBlend: 0,
+    attractGroup: new THREE.Group(), labels, surfaceViewBlend: 0, surfaceViewTarget: new THREE.Vector3(),
+    lookAt: new THREE.Vector3(), chaseHeading: 0, snapCamera: true, kaijuBattle,
     renderer: { getPixelRatio: () => 1 }, npcHunts: effect(), wounds: effect(), ink: effect(),
     bioluminescence: effect(), surfaceActors: effect(),
     updateBirds: none, updateHazards: none, updateFishingEffects: none, updateWaterEffects: none,
     updateBreachEffects: none,
   }) as {
-    snapshot: RoomSnapshot | null; visualTime: number; fishModels: Map<string, Rig>;
+    snapshot: RoomSnapshot | null; visualTime: number; fishModels: Map<string, Rig>; playerId: string | null;
     updateWorld(time: number, dt: number): void; setState(state: RoomSnapshot | null, playerId: string | null): void;
   };
   const render = (snapshot: RoomSnapshot, dt = .05) => {
     harness.snapshot = structuredClone(snapshot); harness.visualTime = snapshot.time;
     harness.updateWorld(snapshot.time, dt); actors.updateMatrixWorld(true);
   };
-  const dispose = () => { harness.setState(null, null); marineLife.dispose(); disposeObject(actors); };
-  return { harness, actors, marineLife, render, dispose };
+  const dispose = () => { harness.setState(null, null); kaijuBattle.dispose(); marineLife.dispose(); disposeObject(actors); };
+  return { harness, actors, camera, labels, marineLife, render, dispose };
 }
 
 function disposeObject(group: THREE.Object3D) {
@@ -301,4 +312,52 @@ test('QA whale-shark hit feedback: real marine material uses the snapshot clock 
     marine.update([whale], 1000.3, .05, undefined, .3, 10);
     assert.ok(difference(body.material.color, normal) < 1e-7, 'snapshot interpolation age removes the brief tint without waiting for another damage event');
   } finally { marine.clear(); marine.dispose(); disposeObject(parent); }
+});
+
+test('QA kaiju renderer: mutation replaces the fish, renders combat, and respawn clears every old actor', async t => {
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => new RendererTestElement() } });
+  t.after(() => { if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument); else Reflect.deleteProperty(globalThis, 'document'); });
+  const view = await rendererHarness(), sim = createSimulation('KAIJURENDERQA', false, () => .99);
+  sim.foods.length = sim.predators.length = sim.hazards.length = sim.seagulls.length = sim.boats.length = 0;
+  const player = sim.addPlayer('monster', 'monster', '#accbcb');
+  Object.assign(player, { x: 14000, y: 10800, depth: 40, invulnerable: 0 });
+  sim.foods.length = 0;
+  view.harness.playerId = player.id;
+  try {
+    view.render(sim.snapshot());
+    const fish = view.harness.fishModels.get(player.id)!, fishDisposed = observeDisposal(fish.group);
+    player.kaiju = { startedAt: 0, kills: 0, atomicReadyAt: 8, atomicUntil: 1, atomicOrigin: atomicOrigin(player), atomicHeading: { x: 1, y: 0, depth: 0 } };
+    player.size = KAIJU_RULES.size; player.hp = KAIJU_RULES.maxHp;
+    const snapshot: RoomSnapshot = { ...sim.snapshot(), time: .2,
+      military: [{ id: 'enemy', kind: 'helicopter', x: player.x + 500, y: player.y, depth: -260, angle: Math.PI, size: 45, hp: 100, maxHp: 100, targetId: player.id, fireAt: 1 }],
+      projectiles: [{ id: 'shell', kind: 'missile', sourceId: 'enemy', targetId: player.id, x: player.x + 300, y: player.y, depth: -120, velocity: { x: -100, y: 0, depth: 0 }, damage: 10, radius: 30, expiresAt: 2 }],
+      kaijuBlasts: [{ id: 'blast', x: player.x + 200, y: player.y, depth: 0, at: .1, radius: 90, kind: 'impact' }],
+      emergency: { startedAt: 0, level: 2, nextEscalationAt: 90, activePlayerIds: [player.id] },
+    };
+    view.harness.setState(snapshot, player.id); view.render(snapshot);
+    const monster = view.harness.fishModels.get(player.id)!;
+    assert.notEqual(monster.group, fish.group); fishDisposed();
+    assert.equal(monster.group.name, 'kaiju-godzilla');
+    assert.ok(view.camera.position.y > 700, 'giant camera rises above the sea surface');
+    assert.ok(view.actors.getObjectByName('military-helicopter'));
+    assert.ok(view.actors.getObjectByName('atomic-breath'));
+    assert.ok(view.actors.getObjectByName('military-explosion'));
+    const projectiles = view.actors.getObjectByName('military-projectiles') as THREE.InstancedMesh;
+    assert.equal(projectiles.count, 1);
+    const monsterDisposed = observeDisposal(monster.group), vehicle = view.actors.getObjectByName('military-helicopter')!, vehicleDisposed = observeDisposal(vehicle);
+    const breath = view.actors.getObjectByName('atomic-breath')!, breathDisposed = observeDisposal(breath);
+    const explosion = view.actors.getObjectByName('military-explosion')!, explosionDisposed = observeDisposal(explosion);
+    player.alive = false; sim.respawn(player.id); sim.time = 3;
+    const respawn = { ...sim.snapshot(), foods: [], military: [], projectiles: [], kaijuBlasts: [], emergency: undefined };
+    view.harness.setState(respawn, player.id); view.render(respawn);
+    assert.notEqual(view.harness.fishModels.get(player.id)!.group.name, 'kaiju-godzilla');
+    monsterDisposed(); vehicleDisposed(); breathDisposed(); explosionDisposed();
+    assert.equal(projectiles.count, 0);
+    assert.equal(view.actors.getObjectByName('military-helicopter'), undefined);
+    assert.equal(view.actors.getObjectByName('atomic-breath'), undefined);
+    view.harness.setState(null, null);
+    assert.equal(view.labels.children.length, 0, 'disconnect removes monster and military labels');
+    monsterDisposed(); vehicleDisposed(); breathDisposed(); explosionDisposed();
+  } finally { view.dispose(); }
 });

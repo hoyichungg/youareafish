@@ -1,0 +1,45 @@
+#kaiju-hud{position:absolute;inset:0;z-index:7;pointer-events:none}
+.kaiju-announcement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.kaiju-alert{position:absolute;left:50%;top:104px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 540px);padding:10px 14px;border:1px solid #e58e6c80;border-radius:9px;background:#321e25e8;color:#ffe2d1;box-shadow:0 6px 28px #170c1238;font-size:12px;line-height:1.5}
+.kaiju-alert-mark{display:grid;place-items:center;width:24px;height:24px;flex:none;border:1px solid #fb9a72;border-radius:50%;color:#ffb38b;font-weight:700}
+.kaiju-alert>div{min-width:0}
+.kaiju-title{display:block;font-weight:650;letter-spacing:.3px}
+.kaiju-detail{display:block;color:#e6bbaa;font-size:11px}
+.kaiju-stats{padding-left:12px;border-left:1px solid #dd9f804d;white-space:nowrap;color:#d4f2ef;font-size:11px;font-variant-numeric:tabular-nums}
+#kaiju-hud[data-mode=objective] .kaiju-alert{padding:7px 12px;gap:8px;border-color:#b4d9bc55;background:#092c34de;color:#d8e9bf}
+#kaiju-hud[data-mode=objective] .kaiju-title{display:none}
+#kaiju-hud[data-mode=objective] .kaiju-detail{color:#d8e9bf;font-size:11px}
+#kaiju-hud[data-mode=objective] .kaiju-alert-mark{width:18px;height:18px;font-size:11px;border-color:#b4d9bc88;color:#d8e9bf}
+#kaiju-atomic{position:absolute;right:max(28px,env(safe-area-inset-right,0px));bottom:110px;display:flex;align-items:center;justify-content:center;gap:9px;min-height:54px;min-width:176px;overflow:hidden;padding:12px 15px;border:1px solid #75e6f299;border-radius:12px;background:#092d40ed;color:#c4f7ff;touch-action:manipulation;pointer-events:auto;user-select:none;-webkit-user-select:none;font-size:13px;font-weight:650;isolation:isolate}
+#kaiju-atomic:disabled{cursor:default;opacity:.85;border-color:#88b6c155;color:#a8c7d1}
+#kaiju-atomic.ready{border-color:#97f6ff;box-shadow:0 0 22px #35c6f323,inset 0 0 18px #4ceaff10}
+#kaiju-atomic.ready:active{background:#225771;transform:scale(.97)}
+#kaiju-atomic:focus-visible{outline:2px solid #d8fbff;outline-offset:3px}
+.kaiju-atomic-symbol{font-size:24px;line-height:1;color:#89edff}
+#kaiju-atomic kbd{margin-left:6px;border:1px solid #99dce66b;border-radius:4px;padding:1px 5px;color:#a9d8df;font-size:10px}
+.kaiju-cooldown{position:absolute;bottom:0;left:0;right:0;height:3px;background:#9cefff;transform-origin:left;transform:scaleX(var(--kaiju-charge,0));transition:transform .12s linear}
+.world-emergency #ocean-event,.kaiju-objective-visible #ocean-event{display:none}
+.kaiju-active .player-card{border-color:#77dbe66b}
+.kaiju-active #prey-hint,.kaiju-active #surface-status{display:none}
+.kaiju-active .health-track i{background:linear-gradient(90deg,#347ba8,#8beaf1)}
+.kaiju-active .health-track.low i{background:linear-gradient(90deg,#bd6559,#ffa28a)}
+.mobile-details-open #kaiju-atomic{visibility:hidden}
+
+@media(max-width:1100px){.kaiju-alert{max-width:calc(100vw - 450px);font-size:11px;gap:8px;padding:8px 10px}.kaiju-stats{padding-left:8px;font-size:10px}.kaiju-detail{font-size:10px}}
+@media(max-width:760px),(max-width:1100px) and (max-height:500px),(pointer:coarse) and (max-width:1100px){
+  .kaiju-alert{top:calc(env(safe-area-inset-top,0px) + 145px);max-width:calc(100vw - 28px);padding:5px 9px;gap:7px;border-radius:7px;font-size:11px;line-height:1.5;box-shadow:none}
+  .kaiju-alert-mark{width:19px;height:19px;font-size:12px}
+  .kaiju-detail{font-size:10px}
+  .kaiju-stats{padding-left:7px;font-size:10px;white-space:normal;max-width:88px}
+  #kaiju-hud[data-mode=objective] .kaiju-alert{padding:5px 8px}
+  #kaiju-hud[data-mode=objective] .kaiju-detail{font-size:10px}
+  #kaiju-atomic{right:max(12px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 154px);min-height:48px;min-width:154px;padding:9px 11px;gap:6px;border-radius:10px;font-size:12px;box-shadow:none}
+  .kaiju-atomic-symbol{font-size:21px}
+  #kaiju-atomic kbd{display:none}
+}
+@media(max-width:1100px) and (max-height:500px) and (orientation:landscape){
+  .kaiju-alert{top:calc(env(safe-area-inset-top,0px) + 65px);max-width:min(480px,calc(100vw - 280px));padding:4px 9px}
+  .kaiju-stats{white-space:nowrap;max-width:none}
+  #kaiju-atomic{bottom:calc(env(safe-area-inset-bottom,0px) + 96px);min-width:144px;min-height:46px;padding:7px 10px}
+}
+@media(prefers-reduced-motion:reduce){#kaiju-atomic,.kaiju-cooldown{transition:none}}
