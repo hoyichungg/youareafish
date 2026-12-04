@@ -1,0 +1,208 @@
+/* Compact play HUD. Extra information stays available in a single scrollable panel. */
+#mobile-details{display:contents}
+#mobile-info-toggle,#mobile-info-close,#mobile-details-shade,#touch-controls,#touch-look-tip,.mobile-panel-note{display:none}
+
+@media(max-width:760px),(max-width:1100px) and (max-height:500px),(pointer:coarse) and (max-width:1100px){
+  :root{--mobile-edge:12px;--mobile-left:max(12px,env(safe-area-inset-left,0px));--mobile-right:max(12px,env(safe-area-inset-right,0px));--mobile-top:env(safe-area-inset-top,0px);--mobile-bottom:env(safe-area-inset-bottom,0px)}
+  html,body,#app{height:100%;height:100dvh}
+  #ocean{height:100%;height:100dvh}
+  .glass,.bottom-hud{backdrop-filter:none;box-shadow:none}
+  .playing .topbar{padding:0;top:var(--mobile-top);left:var(--mobile-left);right:var(--mobile-right);width:auto;height:48px;justify-content:flex-start}
+  .playing .brand{display:none}
+  .playing .topbar nav{gap:4px}
+  .playing .nav-button,.playing .sound-button{min-width:44px;min-height:44px;padding:9px 10px;font-size:12px}
+  .playing .nav-button kbd,.playing .nav-button>span{display:none}
+  .playing .sound-button{width:44px;height:44px;font-size:21px;background:transparent;border-color:transparent}
+  .playing .sound-off{left:11px;top:22px}
+  .playing #settings-button{display:none}
+  #mobile-info-toggle{display:flex;align-items:center;justify-content:center;gap:6px;position:absolute;right:var(--mobile-right);top:var(--mobile-top);min-height:44px;min-width:88px;padding:8px 12px;z-index:12;border:1px solid #8bb7aa66;border-radius:10px;background:#092c34ed;color:#e0ecc9;font-size:12px;font-weight:600;touch-action:manipulation}
+  #mobile-info-toggle.ready{border-color:#d9eb9b;color:#edf6c7;box-shadow:0 0 0 2px #c5df8e25}
+  .player-card{left:var(--mobile-left);right:var(--mobile-right);top:calc(var(--mobile-top) + 52px);width:auto;padding:9px 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,.7fr);column-gap:16px;row-gap:5px;border-radius:10px;background:#082b32df}
+  .player-top{grid-column:1 / -1;gap:8px;min-height:16px}
+  .player-avatar,.player-top b,.player-top>span:last-child{display:none}
+  .player-top>div{overflow:visible}
+  .player-top div>span{font-size:11px;max-width:none;line-height:1.4;color:#ccddcf}
+  .health-row{grid-column:1;grid-row:2;margin:0;min-height:15px}
+  .health-row>b{font-size:11px;gap:6px}
+  .health-row>small{display:none}
+  .health-track{grid-column:1;grid-row:3;height:6px;margin:0}
+  .player-card>.progress-label{grid-column:2;grid-row:2;margin:0;font-size:10px;align-items:center}
+  .player-card>.progress-track{grid-column:2;grid-row:3;height:6px}
+  .player-wallet{grid-column:1 / -1;display:flex;justify-content:flex-end;margin:0;padding:0;border:0;gap:12px;font-size:10px;line-height:1.3}
+  .player-wallet>small{display:none}
+  #poison-status{grid-column:1 / -1;grid-row:4;margin:0;font-size:11px}
+  .bottom-hud{bottom:calc(var(--mobile-bottom) + 10px);left:var(--mobile-edge);right:var(--mobile-edge);transform:none;width:auto;min-height:40px;padding:8px 12px;gap:12px;border-radius:10px;background:#06262de8;pointer-events:none}
+  .bottom-hud .survival-time{gap:2px}
+  .bottom-hud .survival-time small{font-size:9px}
+  .bottom-hud .survival-time b{font-size:13px}
+  .bottom-hud .boost-meter{flex:1;width:auto;min-width:60px}
+  .bottom-hud .boost-meter>div:first-child{margin-bottom:5px;gap:8px}
+  .bottom-hud .boost-meter b,.bottom-hud .boost-meter.exhausted>div:first-child>b{font-size:10px}
+  .bottom-hud .boost-meter>div:first-child>span,.bottom-hud .control-tip{display:none}
+  .bottom-hud .depth-control{display:flex;gap:2px;min-width:48px;text-align:right}
+  .bottom-hud .depth-control small{font-size:9px}
+  .bottom-hud .depth-control b{font-size:13px}
+  #ocean-event{top:calc(var(--mobile-top) + 155px);bottom:auto;left:50%;transform:translateX(-50%);min-width:0;max-width:calc(100vw - 48px);padding:6px 10px;gap:8px;border-radius:20px;background:#082b32c9}
+  #ocean-event b,#ocean-event>span:last-child{font-size:11px}
+  #ocean-event small{display:none}
+  #ocean-event .event-dot{width:6px;height:6px;border-width:1px}
+  #mobile-details{display:none;position:fixed;inset:auto 0 0;max-height:calc(82dvh - var(--mobile-top));z-index:30;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:12px var(--mobile-right) calc(var(--mobile-bottom) + 24px) var(--mobile-left);border:1px solid #8ab6a74d;border-bottom:0;border-radius:18px 18px 0 0;background:#05252bf5;pointer-events:auto;touch-action:pan-y;scrollbar-width:thin}
+  .mobile-details-open #mobile-details{display:block}
+  .mobile-details-open #mobile-details-shade{display:block;position:fixed;inset:0;z-index:29;width:100%;height:100%;border:0;padding:0;background:#00171f66;pointer-events:auto;touch-action:manipulation}
+  #mobile-info-close{display:flex;align-items:center;justify-content:center;position:sticky;right:0;top:0;z-index:31;min-height:44px;min-width:104px;margin:0 0 12px auto;border:1px solid #bdd6a66b;border-radius:10px;padding:8px 14px;background:#163e3c;color:#e0edc8;font-size:13px;font-weight:600;touch-action:manipulation}
+  #mobile-details .mobile-panel-note{display:block;max-width:640px;margin:0 auto 14px;padding:0 4px;font-size:12px;line-height:1.7;color:#d4c599}
+  #mobile-details .room-card,#mobile-details #challenge-card,#mobile-details #exploration-card{position:relative!important;inset:auto!important;width:100%;max-width:640px;max-height:none!important;margin:0 auto 12px;overflow:visible!important;border-radius:12px;background:#0a3037;padding:16px;box-shadow:none;pointer-events:auto}
+  #mobile-details .room-top{font-size:12px}
+  #mobile-details .room-top button{min-height:44px;min-width:72px;font-size:13px;padding:8px 12px;border:1px solid #91b9a74d;border-radius:8px;color:#d9e6c8}
+  #mobile-details #copy-room{margin:12px 0 16px;min-height:48px;padding:12px;gap:10px}
+  #mobile-details #copy-room small{font-size:12px}
+  #mobile-details #copy-room b{font-size:18px;letter-spacing:3px}
+  #mobile-details #copy-room>span{font-size:19px}
+  #mobile-details .ranking-title,#mobile-details #leaderboard li{font-size:12px}
+  #mobile-details #leaderboard li{min-height:36px;padding:8px 4px}
+  #mobile-details #leaderboard li>b{max-width:none}
+  #mobile-details #leaderboard li>span,#mobile-details #leaderboard li>small{font-size:11px}
+  #mobile-details #challenge-card{padding:0}
+  #mobile-details #challenge-toggle{padding:14px 16px;min-height:52px}
+  #mobile-details #challenge-toggle small{display:none}
+  #mobile-details #challenge-toggle b{font-size:14px}
+  #mobile-details #challenge-toggle strong{font-size:12px}
+  #mobile-details #challenge-preview{padding:0 16px 16px}
+  #mobile-details #challenge-preview>div:first-child,#mobile-details #challenge-preview>small{font-size:12px;line-height:1.7}
+  #mobile-details #challenge-preview>small{display:block}
+  #mobile-details #challenge-list{padding:0 16px 16px;max-height:none!important;overflow:visible}
+  #mobile-details .challenge-row{font-size:13px}
+  #mobile-details .challenge-reward,#mobile-details .challenge-intro,#mobile-details .challenge-progress-label,#mobile-details .challenge-footnote,#mobile-details #challenge-list li>p,#mobile-details #challenge-notice{font-size:12px;line-height:1.7}
+  #mobile-details #adaptation-panel{margin:0 16px 16px;padding:12px}
+  #mobile-details #adaptation-toggle{min-height:44px;gap:8px}
+  #mobile-details #adaptation-title{font-size:14px}
+  #mobile-details #adaptation-action{font-size:12px}
+  #mobile-details #adaptation-status{font-size:12px;line-height:1.7}
+  #mobile-details .adaptation-intro,#mobile-details #adaptation-options .adaptation-option>span{font-size:12px}
+  #mobile-details .adaptation-option{padding:14px;gap:7px;min-height:72px;margin-bottom:10px}
+  #mobile-details .adaptation-option strong{font-size:14px}
+  #mobile-details #adaptation-options .adaptation-option>small{font-size:12px}
+  #mobile-details #exploration-card{display:block}
+  #mobile-details .exploration-heading b{font-size:15px}
+  #mobile-details .exploration-heading small{display:block;font-size:11px}
+  #mobile-details #weather-label{font-size:12px;max-width:none}
+  #mobile-details #depth-profile{display:block;height:85px;margin-top:16px}
+  #mobile-details .map-caption{display:flex;font-size:11px}
+  #mobile-details #ocean-position,#mobile-details #seafloor-note{font-size:12px}
+  #mobile-details .expedition-goal{display:flex;padding-top:14px;gap:8px}
+  #mobile-details .expedition-goal small,#mobile-details .expedition-goal span{font-size:12px}
+  #mobile-details .expedition-goal b{font-size:14px}
+  #prey-hint{left:50%;top:auto;bottom:calc(var(--mobile-bottom) + 218px);width:max-content;max-width:calc(100vw - 32px);gap:6px;padding:7px 10px;flex-wrap:wrap;justify-content:center;text-align:center;border-radius:8px;pointer-events:none}
+  #prey-hint b{font-size:12px}
+  #prey-hint span{font-size:11px;line-height:1.5}
+  #feeding-feedback{top:auto;left:50%;bottom:calc(var(--mobile-bottom) + 248px);max-width:calc(100vw - 32px);width:max-content;padding:8px 12px;gap:8px}
+  #feeding-feedback b{font-size:12px}
+  #feeding-feedback strong{font-size:15px}
+  #feeding-feedback small{font-size:11px}
+  #combat-feedback{top:calc(var(--mobile-top) + 190px);bottom:auto;left:50%;width:max-content;max-width:calc(100vw - 40px);padding:8px 12px}
+  #combat-feedback b{font-size:12px}
+  #combat-feedback span{font-size:11px}
+  #toast,.hooked #toast,.gull-carried #toast{top:calc(var(--mobile-top) + 154px);font-size:12px;max-width:calc(100vw - 32px);padding:9px 14px;z-index:14}
+  #wound-warning{top:calc(var(--mobile-top) + 140px);font-size:11px;max-width:calc(100vw - 32px)}
+  #surface-status{left:50%;top:calc(var(--mobile-top) + 188px);max-width:calc(100vw - 32px);padding:8px 12px;gap:8px}
+  #surface-status b{font-size:12px}
+  #surface-status small{font-size:11px}
+  #surface-status>strong{font-size:14px}
+  #touch-controls{display:block;position:absolute;inset:0;pointer-events:none;z-index:6}
+  #touch-move{display:block;position:absolute;left:calc(var(--mobile-edge) + env(safe-area-inset-left,0px));bottom:calc(var(--mobile-bottom) + 70px);width:116px;height:116px;padding:0;border:2px solid #addac171;border-radius:50%;background:radial-gradient(circle,#163c3a94 37%,#082d3678 38%);box-shadow:inset 0 0 0 19px #9acbb60b;color:#d6e9ca;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto}
+  #touch-move:before{content:'';position:absolute;inset:17px;border:1px solid #a6d0b325;border-radius:50%;pointer-events:none}
+  #touch-move .touch-stick-knob{display:block;position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;border:1px solid #d2e5b989;background:#aac59a55;pointer-events:none}
+  #touch-move .touch-stick-label{position:absolute;left:0;right:0;bottom:9px;font-size:11px;line-height:1.4;color:#d0e0c2;pointer-events:none}
+  #touch-move:active,#touch-move.held{border-color:#d9edbb;background-color:#315e4c7a}
+  #touch-look-tip{display:block;position:absolute;left:50%;bottom:calc(var(--mobile-bottom) + 191px);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);padding:4px 8px;border-radius:12px;background:#06252b9c;font-size:11px;line-height:1.4;color:#c7dcca;text-align:center;pointer-events:none}
+  #touch-bite,#touch-boost{display:block;bottom:calc(var(--mobile-bottom) + 74px);width:72px;height:72px;z-index:6;backdrop-filter:none;touch-action:none;user-select:none;-webkit-user-select:none;border-width:2px;font-size:25px;pointer-events:auto}
+  #touch-boost{right:calc(var(--mobile-edge) + env(safe-area-inset-right,0px))}
+  #touch-bite{right:calc(var(--mobile-edge) + env(safe-area-inset-right,0px) + 82px)}
+  #touch-bite>span,#touch-boost>span{font-size:12px;line-height:1.4}
+  #touch-bite[aria-pressed=true]{border-color:#f6d39a;background:#855438;box-shadow:0 0 0 4px #e9ba732b;color:#fff0ca}
+  .hooked #touch-bite,.gull-carried #touch-bite,.netted #touch-bite,.netted #touch-boost,.gull-carried #touch-move{display:none}
+  .hooked #touch-boost,.gull-carried #touch-boost{display:block}
+  .gull-carried #touch-look-tip{visibility:hidden}
+  /* Keep capture details above the movement controls; short screens can scroll them. */
+  #fishing-panel,#seagull-panel{top:calc(var(--mobile-top) + 166px);left:50%;bottom:auto;transform:translateX(-50%);width:min(360px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - var(--mobile-top) - var(--mobile-bottom) - 380px);overflow-y:auto;overscroll-behavior:contain;padding:14px;z-index:8;pointer-events:auto}
+  #fishing-advice,#seagull-advice{font-size:12px;line-height:1.65;margin:9px 0;min-height:0}
+  #fishing-pull,#seagull-struggle{min-height:52px;font-size:13px}
+  .fishing-heading h2,.seagull-heading h2{font-size:15px}
+  .fishing-meter-label,.fishing-distance,.fishing-steering-tip,#net-capture-details p{font-size:11px}
+  #fishing-pull kbd,#seagull-struggle kbd{display:none}
+  .playing.mobile-details-open #touch-controls{visibility:hidden}
+  dialog{width:calc(100vw - 24px);max-height:calc(100dvh - var(--mobile-top) - var(--mobile-bottom) - 24px);padding:28px 20px;overscroll-behavior:contain}
+  .close-dialog,.fish-modal-close{min-width:44px;min-height:44px;right:8px;top:8px;line-height:44px;padding:0}
+  dialog input,.name-field input,#server-input{font-size:16px}
+  dialog .text-button,.friends-row button,.fish-card-action{min-height:44px}
+  .guide-grid{grid-template-columns:1fr}
+  .guide-grid p,.dialog-intro,.guide-note{font-size:12px}
+  .guide-grid h3{font-size:14px}
+  body:not(.playing) .topbar{padding:12px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));top:var(--mobile-top);gap:8px}
+  body:not(.playing) .topbar nav{gap:2px}
+  body:not(.playing) .nav-button,body:not(.playing) .sound-button{min-height:44px;min-width:44px;font-size:11px}
+  body:not(.playing) .nav-button>span,body:not(.playing) .nav-button kbd{display:none}
+  body:not(.playing) #landing{height:100dvh;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;padding:calc(var(--mobile-top) + 84px) 24px calc(var(--mobile-bottom) + 28px)}
+  body:not(.playing) .hero-copy{position:relative;left:auto;top:auto;max-width:420px;width:100%;margin:0 auto;padding:0}
+  body:not(.playing) h1{font-size:52px;line-height:1.08;margin-bottom:15px}
+  body:not(.playing) h1>i{font-size:48px}
+  body:not(.playing) .eyebrow{font-size:10px;margin-bottom:16px}
+  body:not(.playing) .hero-description{font-size:13px;line-height:1.7;margin-bottom:16px;max-width:none}
+  body:not(.playing) .field-label{font-size:12px}
+  body:not(.playing) .name-field{height:50px}
+  body:not(.playing) .fish-choice{margin:14px 0;gap:12px}
+  body:not(.playing) .fish-choice>span{font-size:11px}
+  body:not(.playing) #colors{gap:2px}
+  body:not(.playing) .color-choice{width:29px;height:40px;border-radius:8px;background:transparent}
+  body:not(.playing) .color-choice:before{content:'';position:absolute;inset:10px 5px;background:var(--fish-color);border-radius:50%}
+  body:not(.playing) .color-choice.selected:after{inset:6px 1px;border-radius:50%}
+  body:not(.playing) .fish-selection-summary{padding:12px;margin-bottom:8px;min-height:56px}
+  body:not(.playing) .fish-selection-summary small,body:not(.playing) .select-fish-arrow{font-size:11px}
+  body:not(.playing) .fish-selection-summary b{font-size:14px}
+  body:not(.playing) #profile-status{font-size:11px;line-height:1.6;margin-bottom:12px}
+  body:not(.playing) .primary-button{min-height:54px;font-size:15px}
+  body:not(.playing) .friends-row{gap:8px;justify-content:space-between;margin-top:8px}
+  body:not(.playing) .friends-row button{font-size:12px;padding:6px}
+  body:not(.playing) .hero-caption{font-size:10px;line-height:1.6;margin-top:12px;justify-content:center}
+  body:not(.playing) .landing-footer,body:not(.playing) .depth-label{display:none}
+}
+
+@media(max-width:1100px) and (max-height:500px) and (orientation:landscape){
+  .playing .topbar{top:calc(var(--mobile-top) + 6px);left:auto;right:calc(var(--mobile-right) + 100px)}
+  .playing .nav-button,.playing .sound-button{min-height:40px;height:40px}
+  #mobile-info-toggle{top:calc(var(--mobile-top) + 6px);min-height:40px}
+  .player-card{top:calc(var(--mobile-top) + 8px);width:min(310px,40vw);right:auto;padding:7px 10px;column-gap:12px;row-gap:4px}
+  .player-top{display:none}
+  .health-row,.player-card>.progress-label{grid-row:1}
+  .health-track,.player-card>.progress-track{grid-row:2}
+  .player-wallet{font-size:10px}
+  #poison-status{grid-row:4;font-size:10px}
+  .bottom-hud{left:50%;right:auto;transform:translateX(-50%);width:min(340px,48vw);bottom:calc(var(--mobile-bottom) + 8px);padding:6px 12px;min-height:36px}
+  .bottom-hud .survival-time small{display:none}
+  #touch-bite,#touch-boost{bottom:calc(var(--mobile-bottom) + 18px);width:66px;height:66px}
+  #touch-bite{right:calc(var(--mobile-edge) + env(safe-area-inset-right,0px) + 76px)}
+  #touch-move{bottom:calc(var(--mobile-bottom) + 18px);width:94px;height:94px}
+  #touch-move .touch-stick-label{font-size:10px;bottom:6px}
+  #touch-move .touch-stick-knob{width:38px;height:38px;margin:-19px}
+  #touch-look-tip{bottom:calc(var(--mobile-bottom) + 113px);font-size:10px;background:#06252b9c}
+  #ocean-event{top:calc(var(--mobile-top) + 64px);max-width:36vw;padding:5px 9px}
+  #prey-hint{bottom:calc(var(--mobile-bottom) + 58px);max-width:48vw;padding:6px 9px}
+  #prey-hint span{font-size:10px}
+  #feeding-feedback{bottom:auto;top:calc(var(--mobile-top) + 98px);max-width:44vw}
+  #feeding-feedback small{display:none}
+  #combat-feedback{top:calc(var(--mobile-top) + 140px);max-width:44vw}
+  #combat-feedback span{font-size:10px}
+  #toast,.hooked #toast,.gull-carried #toast{top:calc(var(--mobile-top) + 64px);max-width:50vw;font-size:11px}
+  #wound-warning{top:calc(var(--mobile-top) + 91px);max-width:50vw}
+  #surface-status{top:calc(var(--mobile-top) + 96px);max-width:45vw;padding:6px 10px}
+  #surface-status small{font-size:10px}
+  #fishing-panel,#seagull-panel{top:calc(var(--mobile-top) + 94px);bottom:calc(var(--mobile-bottom) + 54px);max-height:none;width:min(360px,calc(100vw - var(--mobile-left) - var(--mobile-right) - 312px));padding:10px 14px}
+  .fishing-heading h2,.seagull-heading h2{font-size:13px}
+  #fishing-pull,#seagull-struggle{margin-top:8px;min-height:44px}
+  body:not(.playing) #landing{padding-top:calc(var(--mobile-top) + 68px)}
+  body:not(.playing) .hero-copy{max-width:620px}
+  body:not(.playing) h1{font-size:38px}
+  body:not(.playing) h1 br{display:none}
+  body:not(.playing) h1>i{font-size:34px}
+  body:not(.playing) .eyebrow{margin-bottom:10px}
+}

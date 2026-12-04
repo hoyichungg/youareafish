@@ -4,6 +4,7 @@ import type { HuntView } from './hunt-assist';
 import { WORLD, type Player, type RoomSnapshot } from '../shared/types';
 import { getZone, seafloorDepth, OCEAN_MAX_DEPTH } from '../shared/ecology';
 import { expeditionGoal,seafloorNotice } from './exploration-guide';
+import { mobileControlInstruction } from './control-instructions';
 
 export const explorationMarkup = `
   <aside id="exploration-card" class="glass" aria-label="海域探索"><div class="exploration-heading"><div><small>正在探索</small><b id="zone-name">近岸淺海</b></div><span id="weather-label">晴天</span></div>
@@ -39,6 +40,6 @@ export class ExplorationHud {
     const hint=nearbyHint(player,state,hunt);
     el('prey-hint').hidden=!hint;
     for(const style of ['toxic','danger','ink','hunting'] as const)el('prey-hint').classList.toggle(style,!!hint?.[style]);
-    if(hint) {el('prey-name').textContent=hint.name;el('prey-advice').textContent=hint.advice;}
+    if(hint) {el('prey-name').textContent=hint.name;el('prey-advice').textContent=mobileControlInstruction(hint.advice);}
   }
 }

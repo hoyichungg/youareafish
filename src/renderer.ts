@@ -15,6 +15,8 @@ import { NpcHuntRenderer } from './npc-hunt-renderer';
 import { getDeepVisibility, localVisibilityLights } from './deep-visibility';
 import { getNetRadiusAtDepth } from '../shared/net';
 import { VegetationOcclusion } from './vegetation-occlusion';
+import { oceanFieldOfView, oceanRenderProfile, type OceanRenderProfile } from './render-profile';
+import { mobileControlInstruction } from './control-instructions';
 import type { HuntView } from './hunt-assist';
 import { availableHuntTargets, isHuntTargetObscured } from './hunt-targets';
 import './hunt-reticle.css';
@@ -51,6 +53,7 @@ const toWorld = (v: Vec) => new THREE.Vector3(v.x - WORLD.width / 2, WATER_TOP -
 /** Genuine WebGL 3D rendering. Simulation axes x/y/depth map to scene x/z/-y. */
 export class OceanRenderer {
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly renderProfile: OceanRenderProfile;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(48, 1, 5, 9000);
   private readonly environment = new THREE.Group();
@@ -107,8 +110,9 @@ export class OceanRenderer {
   private readonly baseFog = new THREE.Color('#07353e');
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+    this.renderProfile = oceanRenderProfile(window.devicePixelRatio, window.matchMedia('(pointer: coarse)').matches);
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: this.renderProfile.antialias, alpha: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(this.renderProfile.pixelRatio);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
@@ -147,7 +151,12 @@ export class OceanRenderer {
     const rect = this.canvas.getBoundingClientRect();
     this.width = Math.max(1, rect.width); this.height = Math.max(1, rect.height);
     this.renderer.setSize(this.width, this.height, false);
+    this.updateProjection();
+  }
+
+  private updateProjection(): void {
     this.camera.aspect = this.width / this.height;
+    this.camera.fov = oceanFieldOfView(this.width, this.height, !!this.snapshot);
     this.camera.updateProjectionMatrix();
   }
 
@@ -156,7 +165,9 @@ export class OceanRenderer {
     const next = snapshot?.players.find(p => p.id === playerId);
     if (previous && next && next.hp < previous.hp) this.damageUntil = performance.now() + 600;
     if (!this.snapshot && snapshot) this.snapCamera = true;
+    const modeChanged = !!this.snapshot !== !!snapshot;
     this.snapshot = snapshot; this.playerId = playerId; this.snapshotReceivedAt = performance.now();
+    if (modeChanged) this.updateProjection();
     this.actors.visible = !!snapshot;
     this.attractGroup.visible = !snapshot;
     this.labels.style.display = snapshot ? '' : 'none';
@@ -303,7 +314,8 @@ export class OceanRenderer {
   }
 
   private createSeaSurface(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
-    const geometry = new THREE.PlaneGeometry(22000, 22000, 150, 150); geometry.rotateX(-Math.PI / 2);
+    const segments = this.renderProfile.surfaceSegments;
+    const geometry = new THREE.PlaneGeometry(22000, 22000, segments, segments); geometry.rotateX(-Math.PI / 2);
     const material = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: { uTime: { value: 0 }, uAbove: { value: 0 }, uStorm: { value: 0 }, uDaylight: { value: 1 }, uFogColor: { value: this.baseFog.clone() } },
@@ -408,8 +420,8 @@ export class OceanRenderer {
   }
 
   private createParticles(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> {
-    const positions = new Float32Array(720 * 3);
-    for (let i = 0; i < 720; i++) { positions[i * 3] = (rnd(i + 100) - .5) * 1500; positions[i * 3 + 1] = (rnd(i + 800) - .5) * 1200; positions[i * 3 + 2] = (rnd(i + 1500) - .5) * 1500; }
+    const positions = new Float32Array(this.renderProfile.particleCount * 3);
+    for (let i = 0; i < this.renderProfile.particleCount; i++) { positions[i * 3] = (rnd(i + 100) - .5) * 1500; positions[i * 3 + 1] = (rnd(i + 800) - .5) * 1200; positions[i * 3 + 2] = (rnd(i + 1500) - .5) * 1500; }
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
       uniforms: { uColor: { value: new THREE.Color('#afc9cc') }, uFogColor: { value: this.baseFog.clone() }, uOpacity: { value: .3 } },
@@ -434,7 +446,7 @@ export class OceanRenderer {
   }
 
   private createRain(): THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> {
-    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(420 * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.renderProfile.rainCount * 6), 3).setUsage(THREE.DynamicDrawUsage));
     const rain = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: '#b4cbd6', transparent: true, opacity: 0, depthWrite: false })); rain.frustumCulled = false; rain.visible = false; return rain;
   }
 
@@ -494,7 +506,7 @@ export class OceanRenderer {
     this.rain.visible = this.weatherStrength > .03 && aboveWater > .01;
     if (this.rain.visible) {
       const positions = this.rain.geometry.getAttribute('position'), wind = weather?.direction ?? { x: 1, y: .3 };
-      for (let i = 0; i < 420; i++) {
+      for (let i = 0; i < positions.count / 2; i++) {
         const h = ((rnd(i + 3000) * 760 - time * (320 + rnd(i + 3100) * 160)) % 760 + 760) % 760;
         const x = this.camera.position.x + (rnd(i + 3200) - .5) * 1700 + wind.x * h * .15;
         const z = this.camera.position.z + (rnd(i + 3300) - .5) * 1700 + wind.y * h * .15;
@@ -1098,7 +1110,7 @@ export class OceanRenderer {
       this.huntReticle.style.transform = `translate(${(point.x + 1) * this.width / 2 + rect.left}px, ${(-point.y + 1) * this.height / 2 + rect.top}px) translate(-50%, -50%)`;
       this.huntReticle.dataset.phase = this.huntView.phase;
       this.huntReticle.dataset.kind=kind==='bait'?'bait':kind==='meat'?'meat':'creature';
-      this.huntReticle.firstElementChild!.textContent = kind==='seagull'?'F 咬海鷗':kind==='bait'?'鉤餌 · 咬下會上鉤':kind==='meat'?this.huntView.phase==='preview'?'F 收肉':'收肉中':this.huntView.phase === 'preview' ? 'F 追咬' : this.huntView.phase === 'collecting' ? '吃肉' : this.huntView.phase === 'biting' ? '咬擊中' : '追咬';
+      this.huntReticle.firstElementChild!.textContent = mobileControlInstruction(kind==='seagull'?'F 咬海鷗':kind==='bait'?'鉤餌 · 咬下會上鉤':kind==='meat'?this.huntView.phase==='preview'?'F 收肉':'收肉中':this.huntView.phase === 'preview' ? 'F 追咬' : this.huntView.phase === 'collecting' ? '吃肉' : this.huntView.phase === 'biting' ? '咬擊中' : '追咬');
     }
     for (const model of this.fishModels.values()) {
       if (!model.name) continue;

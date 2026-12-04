@@ -3,6 +3,7 @@ import { PLAYER_MAX_HP, type Player, type RoomSnapshot } from '../shared/types';
 import { getSpecies } from '../shared/ecology';
 import { npcHitResponse } from './npc-hit-response';
 import { lowHealthNotice } from './blood-scent-feedback';
+import { mobileControlInstruction } from './control-instructions';
 
 export const combatMarkup = `<div id="combat-feedback" hidden role="status" aria-live="polite" aria-atomic="true"><b id="combat-result"></b><span id="combat-detail"></span><div id="target-health" role="progressbar" aria-label="對手生命" aria-valuemin="0" aria-valuemax="100"><i id="target-health-fill"></i></div></div><div id="wound-warning" hidden role="status"></div>`;
 
@@ -42,7 +43,7 @@ export class CombatFeedback {
         const currentTarget=[...state.foods,...state.predators].find(target=>target.id===attack.targetId);
         const hitDetail=species||currentTarget?npcHitResponse(currentTarget,{kind:species?.kind??'fish',species:species?.id}):'按住 F 繼續追咬，觀察對手的動作。';
         document.getElementById('combat-result')!.textContent = attack.kind === 'kill' ? bird ? '空中捕食成功！海鷗' : `擊敗了！${name}` : attack.kind === 'hit' ? `咬中${name} · −${attack.damage ?? 0} 生命` : '沒咬中';
-        document.getElementById('combat-detail')!.textContent = attack.kind === 'kill' ? bird ? '已在空中吞食，準備落回海裡。' : '續按 F 收取這份普通肉，或自己靠近。' : player.airborne ? '靠近前方飛鳥再咬；跳躍仍沿原來的軌跡。' : attack.kind === 'miss' ? '朝向目標圈，按住 F 幫你對準並追近。' : hitDetail;
+        document.getElementById('combat-detail')!.textContent = mobileControlInstruction(attack.kind === 'kill' ? bird ? '已在空中吞食，準備落回海裡。' : '續按 F 收取這份普通肉，或自己靠近。' : player.airborne ? '靠近前方飛鳥再咬；跳躍仍沿原來的軌跡。' : attack.kind === 'miss' ? '朝向目標圈，按住 F 幫你對準並追近。' : hitDetail);
       }
     }
     feedback.hidden = !player.alive || state.time >= this.hideAt;
