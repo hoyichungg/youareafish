@@ -92,9 +92,11 @@
   #mobile-details .expedition-goal{display:flex;padding-top:14px;gap:8px}
   #mobile-details .expedition-goal small,#mobile-details .expedition-goal span{font-size:12px}
   #mobile-details .expedition-goal b{font-size:14px}
-  #prey-hint{left:50%;top:auto;bottom:calc(var(--mobile-bottom) + 218px);width:max-content;max-width:calc(100vw - 32px);gap:6px;padding:7px 10px;flex-wrap:wrap;justify-content:center;text-align:center;border-radius:8px;pointer-events:none}
-  #prey-hint b{font-size:12px}
-  #prey-hint span{font-size:11px;line-height:1.5}
+  .hunt-reticle{max-width:52px;max-height:52px;border-width:1px;box-shadow:none}
+  .hunt-reticle span{font-size:10px;line-height:1.3;padding:1px 3px;transform:translate(-50%,2px)}
+  #prey-hint{left:50%;top:auto;bottom:calc(var(--mobile-bottom) + 218px);width:max-content;max-width:min(280px,calc(100vw - 32px));gap:2px 6px;padding:4px 7px;flex-wrap:wrap;justify-content:center;text-align:center;border-radius:6px;background:#082b34c9;box-shadow:none;pointer-events:none}
+  #prey-hint b{font-size:11px}
+  #prey-hint span{font-size:10px;line-height:1.35}
   #feeding-feedback{top:auto;left:50%;bottom:calc(var(--mobile-bottom) + 248px);max-width:calc(100vw - 32px);width:max-content;padding:8px 12px;gap:8px}
   #feeding-feedback b{font-size:12px}
   #feeding-feedback strong{font-size:15px}
@@ -186,7 +188,7 @@
   #touch-move .touch-stick-knob{width:38px;height:38px;margin:-19px}
   #touch-look-tip{bottom:calc(var(--mobile-bottom) + 113px);font-size:10px;background:#06252b9c}
   #ocean-event{top:calc(var(--mobile-top) + 64px);max-width:36vw;padding:5px 9px}
-  #prey-hint{bottom:calc(var(--mobile-bottom) + 58px);max-width:48vw;padding:6px 9px}
+  #prey-hint{bottom:calc(var(--mobile-bottom) + 58px);max-width:min(280px,48vw)}
   #prey-hint span{font-size:10px}
   #feeding-feedback{bottom:auto;top:calc(var(--mobile-top) + 98px);max-width:44vw}
   #feeding-feedback small{display:none}

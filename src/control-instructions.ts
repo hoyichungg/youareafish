@@ -10,7 +10,11 @@ const mobileControlsMedia = typeof window !== 'undefined' && typeof window.match
 export function mobileControlInstruction(text: string, enabled = mobileControlsMedia?.matches ?? false): string {
   if (!enabled) return text;
   return text
-    .replace(/(?:短按 )?F 咬一口 · 按住 F 追咬/g, '點「追咬」自動追蹤並咬食')
+    .replaceAll('靠近並對準，或按住 F 追咬', '點「追咬」')
+    .replaceAll('對準並靠近中 · 放開 F 停止', '追咬中 · 再點停止')
+    .replaceAll('正在收取這份肉 · 放開 F 停止', '收肉中 · 再點停止')
+    .replaceAll('正在咬住 · 放開 F 停止', '咬擊中 · 再點停止')
+    .replace(/(?:短按 )?F 咬一口 · 按住 F 追咬/g, '點「追咬」')
     .replace(/(?:短按 )?F 吃肉 · 按住 F 靠近收取/g, '點「追咬」靠近收肉')
     .replaceAll('短按 F 咬餌；長按 F 幫你靠近', '點「追咬」靠近並咬餌')
     .replaceAll('放開 F 再按住，才會重新追咬', '點「追咬」重新選目標')
