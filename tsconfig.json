@@ -5,5 +5,5 @@
     "strict": true, "skipLibCheck": true, "noEmit": true,
     "allowImportingTsExtensions": true, "resolveJsonModule": true
   },
-  "include": ["src", "shared", "server", "tests"]
+  "include": ["src", "shared", "server", "tests", "scripts"]
 }

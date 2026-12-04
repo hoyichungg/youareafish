@@ -172,6 +172,8 @@ pnpm verify:local
 
 此指令需在允許監聽本機連接埠的終端機執行。所有測試通過才會啟動 `http://127.0.0.1:8790`；測試與建置記錄寫入 `artifacts/local-verification/`。隔離海域只保存記憶體進度，不讀寫原本 `.data/profiles`，使用 Ctrl+C 停止。未通過的測試不會略過，也不以模擬連線取代 HTTP／WebSocket 驗證。
 
+自動操作 Chromium 的 3D 實玩測試使用 `pnpm verify:browser`，涵蓋哥吉拉、多人波及、軍隊增援與手機觸控，並保存結果和截圖。首次執行需安裝測試瀏覽器；步驟及測試資料限制見 [瀏覽器驗證說明](docs/BROWSER-VERIFICATION.md)。
+
 正式 HTTP／WebSocket 伺服器預設在 `http://localhost:8787`；`HOST`、`PORT` 可覆寫。`/health` 提供狀態與房間／玩家數。
 
 ```sh
@@ -194,7 +196,7 @@ docker run --rm -p 8787:8787 -v fish-progress:/game/.data you-are-a-fish
 
 免費公開試玩設定在 `render.yaml`：使用 Render Free、Singapore、單一實例，部署分支為 `deploy/web-playtest`，不掛付費磁碟。`FISH_PROFILE_DIRECTORY` 設為空字串，使用暫存進度；`VITE_PUBLIC_PLAYTEST=true` 會在首頁與死亡結算顯示休眠及重置提醒。服務重啟或更新後，房間、金幣、解鎖與圖鑑重新開始；不使用本機玩家存檔。
 
-`.github/workflows/playtest.yml` 會執行完整模擬與真實 HTTP／WebSocket 測試、建置、Docker 映像及非 root 存檔／動態連接埠健康檢查。公開站使用 Render **After CI Checks Pass**：完成修改後 commit 並 push 到 `deploy/web-playtest`，GitHub Actions 通過後由 Render 自動部署，不需按 Manual Deploy。推送其他分支不會更新公開站；需要上線的 commit 不要使用 `[skip ci]`。部署流程與確認方式見 [部署說明](docs/DEPLOYMENT.md)。免費方案的 CPU 適合先做少量朋友試玩，尚未宣稱可承載大量房間。
+`.github/workflows/playtest.yml` 會執行完整模擬與真實 HTTP／WebSocket 測試、建置、Chromium 3D 實玩、Docker 映像及非 root 存檔／動態連接埠健康檢查。公開站使用 Render **After CI Checks Pass**：完成修改後 commit 並 push 到 `deploy/web-playtest`，GitHub Actions 通過後由 Render 自動部署，不需按 Manual Deploy。推送其他分支不會更新公開站；需要上線的 commit 不要使用 `[skip ci]`。部署流程與確認方式見 [部署說明](docs/DEPLOYMENT.md)。免費方案的 CPU 適合先做少量朋友試玩，尚未宣稱可承載大量房間。
 
 未完成前不可直接視為正式營運服務：訪客身分、簡單訊息限流與單程序房間適合原型；正式服務仍需登入驗證、跨節點房間路由、負載測試、WSS、監控與資料持久化。
 

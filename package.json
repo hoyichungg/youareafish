@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "verify:local": "node scripts/verify-local.mjs",
+    "verify:browser": "npm run build && node --import tsx scripts/verify-browser.mjs",
     "desktop": "pnpm build && electron .",
     "desktop:dev": "electron .",
     "package:mac": "pnpm build && electron-builder --mac --dir",
@@ -30,6 +31,7 @@
     "electron": "^45.3.3",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "playwright": "1.62.1",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
     "vite": "^6.3.5"

@@ -32,6 +32,20 @@ jobs:
         run: pnpm build
         env:
           VITE_PUBLIC_PLAYTEST: "true"
+      - name: Install Chromium for real 3D gameplay checks
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Verify 3D gameplay, multiplayer damage and mobile controls
+        run: node --import tsx scripts/verify-browser.mjs
+      - name: Save browser verification results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-verification-${{ github.sha }}
+          path: |
+            artifacts/browser-verification/results.json
+            artifacts/browser-verification/*.png
+          if-no-files-found: warn
+          retention-days: 14
       - name: Build deployable container
         run: docker build --build-arg VITE_PUBLIC_PLAYTEST=true -t youareafish:playtest .
       - name: Verify non-root startup and platform port
