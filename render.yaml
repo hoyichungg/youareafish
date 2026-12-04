@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: youareafish-playtest
+    runtime: docker
+    plan: free
+    region: singapore
+    repo: https://github.com/hoyichungg/youareafish
+    branch: deploy/web-playtest
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    numInstances: 1
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "10000"
+      - key: VITE_PUBLIC_PLAYTEST
+        value: "true"
+      - key: FISH_PROFILE_DIRECTORY
+        value: ""

@@ -32,12 +32,12 @@ export class HuntAssist {
   private spent = false;
   private collecting = false;
   private view: HuntView = {phase:'idle'};
-  private bestDistance = Infinity;
+  private progressAnchor = Infinity;
   private stalled = 0;
 
   reset(): void {
     this.sourceId=undefined;this.pendingId=undefined;this.sourceKind=undefined;this.pendingKind=undefined;this.spent=false;this.collecting=false;this.view={phase:'idle'};
-    this.bestDistance=Infinity;this.stalled=0;
+    this.progressAnchor=Infinity;this.stalled=0;
   }
 
   private candidate(player:Player,state:Ocean,input:SwimInput,includeToxic=false):Target|undefined {
@@ -116,7 +116,7 @@ export class HuntAssist {
       if(this.sourceKind!=='creature')return stop(this.sourceKind==='meat'?'finished':'lost',this.sourceKind==='bait'?'gone':undefined);
       target=availableHuntTargets(player,state).find(food=>food.kind==='meat'&&food.sourceId===this.sourceId);
       if(!target)return stop(this.collecting?'finished':'lost',this.collecting?undefined:'gone');
-      if(!this.collecting){this.collecting=true;this.bestDistance=Infinity;this.stalled=0;}
+      if(!this.collecting){this.collecting=true;this.progressAnchor=Infinity;this.stalled=0;}
     }
     if(target.kind==='meat'&&isToxicHuntTarget(target))return stop('finished','toxic');
     const d=distance(player,target);
@@ -143,7 +143,14 @@ export class HuntAssist {
     const navigationAlignment=navigation?heading.x*Math.cos(desiredYaw)*Math.cos(desiredPitch)+heading.y*Math.sin(desiredYaw)*Math.cos(desiredPitch)-heading.depth*Math.sin(desiredPitch):aligned;
     const throttle=(navigation?.throttle??clamp((d-stopDistance)*4/speed,0,1))*clamp((navigationAlignment-.5)/.4,0,1);
     const progress=navigation?.progress??d;
-    if(progress<this.bestDistance-2||canBite){this.bestDistance=progress;this.stalled=0;}else this.stalled+=dt;
+    if(progress<this.progressAnchor-2||canBite){this.progressAnchor=progress;this.stalled=0;}
+    else {
+      // A fleeing animal can open a gap before slowing down. Measure renewed
+      // approach from that gap, not the closest point of the whole pursuit.
+      // Moving away still consumes the stall budget; only closing it resets it.
+      if(progress>this.progressAnchor+2)this.progressAnchor=progress;
+      this.stalled+=dt;
+    }
     if(this.stalled>3)return stop('lost','unreachable');
     return result({phase:this.collecting?'collecting':canBite?'biting':'approaching',targetId:target.id,targetKind:huntTargetKind(target)},{
       x:heading.x*throttle,y:heading.y*throttle,dive:heading.depth*throttle,heading,boost,

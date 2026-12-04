@@ -1,3 +1,6 @@
+import type { RunChallenges } from './challenges';
+import type { AdaptationId } from './adaptations';
+
 export const WORLD = { width: 32000, height: 21000 } as const;
 export const MAX_PLAYERS = 12;
 export const PLAYER_MAX_HP = 100;
@@ -43,6 +46,8 @@ export type Player = Vec & {
   bleedingUntil?: number;
   species?: string;
   runCoins?: number;
+  challenges?: RunChallenges;
+  adaptation?: AdaptationId | null;
   boostExhausted?: boolean;
   netCapture?: { netId: string; elapsed: number } | null;
   netResult?: { kind: 'caught' | 'released'; netId: string; at: number } | null;
@@ -98,6 +103,7 @@ export type ClientMessage =
   | { type: 'join'; name: string; color: string; mode: 'quick' | 'create' | 'join'; room?: string; profileToken?: string; species?: string }
   | { type: 'input'; input: InputState }
   | { type: 'respawn'; species?: string }
+  | { type: 'adapt'; adaptation: AdaptationId; runId: string }
   | { type: 'ping'; at: number };
 export type ServerMessage =
   | { type: 'welcome'; id: string; room: string }

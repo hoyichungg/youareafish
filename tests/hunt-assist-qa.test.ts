@@ -237,3 +237,49 @@ test('QA hunt: ink appearing during a lock and an actual hook capture cancel pur
     }
   }
 });
+
+test('QA hunt: closing a gap after a real injury escape keeps the hold alive through the kill and pickup', () => {
+  for (const species of ['bluefin-tuna', 'mahi-mahi', 'swordfish']) {
+    for (const fish of ['sea-bass', 'grouper', 'barracuda']) {
+      const sim = createSimulation('ESCAPECHASE', false, () => .5);
+      const player = sim.addPlayer('hunter', '追咬魚', '#f6bf64', fish), entry = getSpecies(species)!;
+      Object.assign(player, { x: 4000, y: 3000, depth: 450, invulnerable: 1000 });
+      sim.foods.length = sim.predators.length = sim.hazards.length = sim.seagulls.length = 0;
+      const prey: Food = { id: 'escaping-prey', kind: entry.kind, species, size: entry.sizeRange[0], value: entry.value,
+        x: player.x + 80 + entry.sizeRange[0], y: player.y, depth: player.depth, angle: 0 };
+      sim.foods.push(prey);
+      const controls = new SwimControls(), assist = new HuntAssist();
+      controls.press('KeyF');
+      let state = structuredClone(sim.snapshot()), escaped = false, killed = false;
+      for (let tick = 0; tick < 240 && player.food === 0; tick++) {
+        sim.foods.splice(0, sim.foods.length, ...sim.foods.filter(food => food.id === prey.id || food.sourceId === prey.id));
+        sim.predators.length = sim.hazards.length = sim.seagulls.length = 0;
+        if (tick % 2 === 0) state = structuredClone(sim.snapshot());
+        const result = sample(controls, assist, state);
+        assert.notEqual(result.view.phase, 'lost', `${fish} chasing ${species} must recognise renewed progress after the burst`);
+        sim.setInput(player.id, result.input); sim.step(dt);
+        escaped ||= prey.behavior?.state === 'fleeing';
+        killed ||= player.lastAttack?.kind === 'kill' && player.lastAttack.targetId === prey.id;
+      }
+      assert.ok(escaped, 'exercise the actual injury escape, without substituting scripted prey positions');
+      assert.ok(killed, `${fish} must defeat ${species} through ordinary bites`);
+      assert.equal(player.food, entry.value, 'the same held action must finish collecting its own reward');
+    }
+  }
+});
+
+test('QA hunt: stationary or continuously receding prey still exhaust the no-progress budget', () => {
+  for (const receding of [false, true]) {
+    const { sim, prey, controls, assist } = scenario();
+    controls.press('KeyF');
+    let result = sample(controls, assist, sim.snapshot());
+    for (let tick = 0; tick < 70 && result.view.phase !== 'lost'; tick++) {
+      // A blocked player makes no physical progress; a fleeing target must not reset the timer by opening the gap.
+      if (receding) prey.x += 2;
+      result = sample(controls, assist, sim.snapshot());
+    }
+    assert.equal(result.view.phase, 'lost'); assert.equal(result.view.reason, 'unreachable');
+    assert.equal(result.steering, false); assert.equal(result.input.bite, false);
+    assert.equal(magnitude(result.input), 0);
+  }
+});

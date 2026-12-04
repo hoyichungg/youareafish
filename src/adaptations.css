@@ -1,0 +1,27 @@
+#adaptation-panel{margin:0 12px 12px;padding:10px;border:1px solid #b9d9ae2b;border-radius:8px;background:#b9d9ae06}
+#adaptation-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0;border:0;background:transparent;color:#c5d7b6;text-align:left;min-height:32px}
+#adaptation-toggle>span:first-child{display:flex;flex-direction:column;gap:4px}
+#adaptation-toggle small{color:#8bab9c;font-size:8px;font-weight:400}
+#adaptation-title{font-size:11px;font-weight:500}
+#adaptation-action{font-size:8px;white-space:nowrap;color:#b1ca9d}
+#adaptation-toggle:disabled{opacity:1;cursor:default}
+#adaptation-toggle:focus-visible{outline-offset:4px}
+#adaptation-status{font-size:9px;line-height:1.7;color:#9cb9a6;margin:7px 0 0;overflow-wrap:anywhere}
+#adaptation-panel.adaptation-ready{border-color:#d7e8a76b;background:#b7d88e12}
+.adaptation-ready #adaptation-title,.adaptation-ready #adaptation-action{color:#e0edaf}
+.adaptation-selected #adaptation-title{color:#d2e4a8}
+#adaptation-options{padding-top:9px}
+.adaptation-intro{font-size:9px;line-height:1.7;color:#a8c2a7;margin:0 0 9px}
+.adaptation-option{display:flex;flex-direction:column;gap:5px;width:100%;padding:11px;margin:0 0 8px;border:1px solid #bbd4ab3b;border-radius:7px;background:#082f32;text-align:left;color:#d2e2b8;min-height:44px}
+.adaptation-option:last-child{margin-bottom:0}
+.adaptation-option strong{font-size:11px;font-weight:500}
+.adaptation-option>span{font-size:9px;line-height:1.7;color:#abc3ac}
+.adaptation-option>small{font-size:8px;color:#d9e6a4;margin-top:2px}
+.adaptation-option:hover:not(:disabled){border-color:#d1e9a7;background:#173d38}
+.adaptation-option:disabled{opacity:.65;cursor:wait}
+.adaptation-option[aria-busy=true]{border-color:#d1e9a7}
+#end-adaptation{display:flex;justify-content:space-between;gap:12px;margin:-7px 0 18px;padding:0 2px;color:#9db8a7;font-size:10px;text-align:left}
+#end-adaptation b{color:#d9e8b0;font-weight:500}
+@media(max-width:1000px){#adaptation-panel{margin-left:10px;margin-right:10px;padding:8px}#adaptation-toggle{gap:4px}}
+@media(max-width:760px){#adaptation-toggle{flex-wrap:wrap;gap:6px}#adaptation-toggle small{display:none}#adaptation-title{font-size:10px}#adaptation-status{font-size:8px}#challenge-card.choosing-adaptation{width:min(265px,calc(100vw - 30px));box-shadow:0 10px 40px #001b27aa}#adaptation-options .adaptation-option>span,.adaptation-intro{font-size:10px}#adaptation-options .adaptation-option>small{font-size:9px}}
+@media(max-height:600px){#adaptation-panel{padding:7px;margin-bottom:8px}#adaptation-toggle{min-height:24px}#adaptation-toggle small{display:none}}

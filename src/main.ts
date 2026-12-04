@@ -1,10 +1,14 @@
 import './style.css';
+import './playtest-notice.css';
 import { OceanRenderer } from './renderer';
 import { SwimControls } from './swim-controls';
 import { surfaceAbility } from './surface-abilities';
 import { HuntAssist, type HuntView } from './hunt-assist';
 import { feedingMarkup, FeedingFeedback } from './feeding-feedback';
 import { combatMarkup, CombatFeedback } from './combat-feedback';
+import { challengesMarkup, challengeSummaryMarkup, ChallengesHud } from './challenges';
+import { AdaptationPicker } from './adaptations';
+import { getAdaptation } from '../shared/adaptations';
 import { ProfileClient, type ProfileState } from './profile-client';
 import { FishSelection, fishSelectionMarkup, fishSelectionDialogMarkup } from './fish-selection';
 import { MarineCatalog, marineCatalogMarkup } from './marine-catalog';
@@ -20,6 +24,9 @@ import { explorationMarkup, ExplorationHud } from './exploration';
 
 const fishIcon = `<svg viewBox="0 0 40 28" fill="none" aria-hidden="true"><path d="M29 14c-5-10-18-10-25 0 7 10 20 10 25 0Zm0 0 8-8v16l-8-8Z" fill="currentColor"/><circle cx="11" cy="12" r="1.7" fill="#092b32"/></svg>`;
 const arrow = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const publicPlaytestNotice = import.meta.env.VITE_PUBLIC_PLAYTEST === 'true'
+  ? '<p class="playtest-notice"><strong>免費試玩海域</strong>閒置後可能休眠；服務重啟／更新時金幣、解鎖與圖鑑會重置。</p>'
+  : '';
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <canvas id="ocean" aria-label="海洋遊戲場景" tabindex="0"></canvas>
   <div class="vignette"></div>
@@ -29,6 +36,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <main id="landing">
     <div class="hero-copy"><div class="eyebrow"><span></span> 一片海，無數種活法</div>
     <h1>你是<br><span>一條魚</span><i>。</i></h1><p class="hero-description">海很大，你還很小。<br>從淺灘到深海，長大、發現，活過下一秒。</p>
+    ${publicPlaytestNotice}
     <form id="join-form"><label class="field-label" for="player-name">這片海該怎麼稱呼你？</label><div class="name-field"><span class="tiny-fish">${fishIcon}</span><input id="player-name" maxlength="16" placeholder="給小魚取個名字" autocomplete="nickname" aria-label="小魚的名字"/><span class="name-mark">✦</span></div>
     <div class="fish-choice"><span>挑一抹魚色</span><div id="colors" role="group" aria-label="選擇魚的顏色"></div></div>
     ${fishSelectionMarkup}
@@ -44,6 +52,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <section id="hud" hidden aria-label="遊戲資訊"><div class="player-card glass"><div class="player-top"><span class="player-avatar">${fishIcon}</span><div><b id="hud-name"></b><span id="hud-stage"></span></div><span id="hud-level">01</span></div><div class="health-row"><b>生命 <span id="health-value">100 / 100</span></b><small id="food-count"></small></div><div id="health-meter" class="health-track" role="progressbar" aria-label="生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="health-bar"></i></div><div id="poison-status" hidden role="status"></div><div class="progress-track"><i id="growth-bar"></i></div><div class="progress-label"><span>成長進度</span><span id="growth-label"></span></div><div class="player-wallet"><span>本局 <b id="hud-run-coins">+0 ◈</b></span><span>金幣 <b id="hud-coins">—</b></span><small id="hud-lifetime-xp">累積經驗 —</small></div></div>
     <div class="event-card glass" id="ocean-event"><span class="event-dot"></span><div><b id="event-title">寧靜海域</b><small id="event-description"></small></div><span id="event-time"></span></div>
     <div class="room-card glass"><div class="room-top"><span id="connection-status"><i class="status-dot"></i>已連線</span><button id="leave-button" title="離開海域">離開 ↗</button></div><button id="copy-room" title="複製海域邀請碼"><small>海域邀請碼</small><b id="room-code">—</b><span>⧉</span></button><div class="ranking-title"><span>這片海的旅人</span><b id="player-count">1 / 12</b></div><ol id="leaderboard"></ol></div>
+    ${challengesMarkup}
     ${explorationMarkup}
     ${feedingMarkup}
     ${combatMarkup}
@@ -57,9 +66,9 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   ${marineCatalogMarkup}
   ${fishSelectionDialogMarkup}
   <dialog id="settings-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">FIND YOUR OCEAN</span><h2>連到同一片海</h2><p class="dialog-intro">與朋友填入相同的伺服器網址，再用邀請碼會合。留空使用目前的本機海域。</p><form id="settings-form"><label class="field-label" for="server-input">遊戲伺服器網址</label><input id="server-input" type="url" placeholder="wss://your-server.example/ws" autocomplete="off"/><p id="settings-error" class="error" role="alert"></p><p class="guide-note">變更連線設定會離開目前海域，回到首頁。網際網路連線請使用 wss:// 加密網址。</p><button type="submit" class="primary-button">儲存設定 ${arrow}</button></form></dialog>
-  <dialog id="help-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">SURVIVAL GUIDE / 生存手冊</span><h2>小魚的生存指南</h2><p class="dialog-intro">不用成為海裡最大的一條，先活過這一刻。</p><div class="guide-grid"><div><span>↗</span><h3>自由游動</h3><p>W／↑ 沿魚頭方向前進，S／↓ 慢慢後退；一起按會煞停。A/D／←→ 原地左右轉頭。按住滑鼠拖曳只調整朝向：往上抬頭、往下低頭；再按 W 才會游動。觸控拖曳可直接轉向游動。</p></div><div><span>✦</span><h3>吃飽就長大</h3><p>短按 F 或滑鼠左鍵咬一口；長按 F／觸控「追咬」會鎖定前方的活物、肉塊或已入水的鉤餌，幫你對準、靠近並減速咬住。放開立即停；WASD、方向鍵或手動拖曳會接管，想再追咬先放開 F 再按。打敗後繼續按住可吃原目標的肉，場上的肉也能直接按住 F 收取，吃完就停；毒肉不會自動追收。任何大小都能挑戰，大魚也可能反擊；選中鉤餌時會標明上鉤風險，咬下就會上鉤。</p></div><div><span>〰</span><h3>留點力氣逃命</h3><p>空白鍵／Shift 沿魚頭方向衝刺；耗盡後鬆開並恢復至少 20% 體力。朝水面衝刺能躍出海面。被海鷗叼住時有 8 秒掙扎：按住衝刺累積進度，放開恢復體力；滿 100% 就能掉回海裡！咬鉤後朝遠離魚線的方向游，收線時省力、鬆線時衝刺，磨損 100% 就能掙脫。</p></div><div><span>⌁</span><h3>有些東西別碰</h3><p>觀察漁夫拋投、網具入水與下沉的動作。下沉時離開網的外緣；開始收口後，向下穿過尚開的底口。網口收緊後會連魚帶網拉向水面。鯊魚靠近會咬傷；咬鉤後若被拖到水面，就會被釣走。章魚噴出的墨霧可干擾遠距追蹤，趁機拉開距離；近身仍會被咬傷。</p></div></div><p class="guide-note">任何體型都能往東側陸坡與裂谷下潛；深海的敵對生物會主動攻擊，小魚尤其危險。暴風使淺層水流增強，夜間會有生物上浮覓食。朋友是同伴，彼此不互相傷害。</p><button class="primary-button close-help">準備好出發了 ${arrow}</button></dialog>
+  <dialog id="help-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">SURVIVAL GUIDE / 生存手冊</span><h2>小魚的生存指南</h2><p class="dialog-intro">不用成為海裡最大的一條，先活過這一刻。</p><div class="guide-grid"><div><span>↗</span><h3>自由游動</h3><p>W／↑ 沿魚頭方向前進，S／↓ 慢慢後退；一起按會煞停。A/D／←→ 原地左右轉頭。按住滑鼠拖曳只調整朝向：往上抬頭、往下低頭；再按 W 才會游動。觸控拖曳可直接轉向游動。</p></div><div><span>✦</span><h3>吃飽就長大</h3><p>短按 F 或滑鼠左鍵咬一口；長按 F／觸控「追咬」會鎖定前方的活物、肉塊或已入水的鉤餌，幫你對準、靠近並減速咬住。放開立即停；WASD、方向鍵或手動拖曳會接管，想再追咬先放開 F 再按。打敗後繼續按住可吃原目標的肉，場上的肉也能直接按住 F 收取，吃完就停；毒肉不會自動追收。任何大小都能挑戰，大魚也可能反擊；選中鉤餌時會標明上鉤風險，咬下就會上鉤。</p></div><div><span>〰</span><h3>留點力氣逃命</h3><p>空白鍵／Shift 沿魚頭方向衝刺；耗盡後鬆開並恢復至少 20% 體力。朝水面衝刺能躍出海面。被海鷗叼住時有 8 秒掙扎：按住衝刺累積進度，放開恢復體力；滿 100% 就能掉回海裡！咬鉤後朝遠離魚線的方向游，收線時省力、鬆線時衝刺，磨損 100% 就能掙脫。</p></div><div><span>⌁</span><h3>有些東西別碰</h3><p>觀察漁夫拋投、網具入水與下沉的動作。下沉時離開網的外緣；開始收口後，向下穿過尚開的底口。網口收緊後會連魚帶網拉向水面。鯊魚靠近會咬傷；咬鉤後若被拖到水面，就會被釣走。章魚噴出的墨霧可干擾遠距追蹤，趁機拉開距離；近身仍會被咬傷。</p></div></div><p class="guide-note">任何體型都能往東側陸坡與裂谷下潛；深海的敵對生物會主動攻擊，小魚尤其危險。暴風使淺層水流增強，夜間會有生物上浮覓食。朋友是同伴，彼此不互相傷害。右側「海洋挑戰」會記錄本命的覓食、飲食多樣性與深潛往返，完成自動獲得金幣；重生後可再次挑戰。吃滿 3 餐無毒戰利品後，可在同一卡片選擇生存專長：省力尾鰭、銳利咬擊或高效消化。每條命只能選一種；選擇時海洋仍繼續運作，先找到安全位置。</p><button class="primary-button close-help">準備好出發了 ${arrow}</button></dialog>
   <dialog id="room-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">SWIM TOGETHER</span><h2>找到朋友的那片海</h2><p class="dialog-intro">輸入朋友分享的海域邀請碼。</p><form id="room-form"><label class="field-label" for="room-input">海域邀請碼</label><input id="room-input" maxlength="5" minlength="5" required placeholder="例如 CORAL" autocomplete="off"/><button class="primary-button" type="submit">加入好友 ${arrow}</button><p class="error" id="room-error" role="alert"></p></form></dialog>
-  <dialog id="death-dialog"><span class="dialog-eyebrow">EVERY END IS A NEW TIDE</span><div class="end-fish">${fishIcon}</div><h2>這趟冒險，告一段落。</h2><p class="dialog-intro" id="death-reason"></p><div class="run-stats"><div><b id="end-time"></b><span>存活時間</span></div><div><b id="end-food"></b><span>成長點數</span></div><div><b id="end-best"></b><span>本機最佳成長</span></div></div><div class="end-currency"><div><b id="end-run-coins">+0</b><small>本局金幣</small></div><div><b id="end-coins">—</b><small>可用金幣</small></div><div><b id="end-xp">—</b><small>累積經驗</small></div></div><button class="primary-button" id="respawn-button">再次出發 ${arrow}</button><button class="text-button" id="change-fish-after-death">換一種魚再出發</button><button class="text-button" id="home-button">回到海面</button></dialog>
+  <dialog id="death-dialog"><span class="dialog-eyebrow">EVERY END IS A NEW TIDE</span><div class="end-fish">${fishIcon}</div><h2>這趟冒險，告一段落。</h2><p class="dialog-intro" id="death-reason"></p><div class="run-stats"><div><b id="end-time"></b><span>存活時間</span></div><div><b id="end-food"></b><span>成長點數</span></div><div><b id="end-best"></b><span>本機最佳成長</span></div></div><div class="end-currency"><div><b id="end-run-coins">+0</b><small>本局金幣</small></div><div><b id="end-coins">—</b><small>可用金幣</small></div><div><b id="end-xp">—</b><small>累積經驗</small></div></div>${challengeSummaryMarkup}${publicPlaytestNotice}<button class="primary-button" id="respawn-button">再次出發 ${arrow}</button><button class="text-button" id="change-fish-after-death">換一種魚再出發</button><button class="text-button" id="home-button">回到海面</button></dialog>
   <dialog id="disconnect-dialog"><span class="dialog-eyebrow">CONNECTION LOST</span><h2>暫時迷失在洋流裡。</h2><p class="dialog-intro" id="disconnect-message">與海域的連線中斷了。重新加入將從新的小魚開始。</p><button class="primary-button" id="reconnect-button">重新加入 ${arrow}</button><button class="text-button" id="disconnect-home">回到海面</button></dialog>
 `;
 
@@ -80,6 +89,13 @@ let lastSnapshotReceivedAt = -Infinity;
 const exploration = new ExplorationHud();
 const feeding = new FeedingFeedback();
 const combat = new CombatFeedback();
+const challenges = new ChallengesHud();
+const adaptations = new AdaptationPicker((adaptation, runId) => {
+  if (!active || socket?.readyState !== WebSocket.OPEN) { adaptations.reject(); return; }
+  resetInput();
+  send({ type: 'adapt', adaptation, runId });
+  canvas.focus();
+});
 let lastHurtSound = -10;
 let color: string = PALETTE.includes(saved('color') as typeof PALETTE[number]) ? saved('color') : PALETTE[0];
 let socket: WebSocket | null = null, snapshot: RoomSnapshot | null = null, playerId: string | null = null;
@@ -212,7 +228,7 @@ function join(mode: 'quick'|'create'|'join', room?: string) {
   const profile=profileClient.getState();
   if(!profileReady()) { $('connection-error').textContent='請先讀取海洋紀錄，再選擇已解鎖的魚種。'; return; }
   if (!recovering) ownsPrivateRoom = mode === 'create';
-  closeDialogs(); $('connection-error').textContent = ''; setLoading(true); previousPlayer = null; ended = false; lastHurtSound = -10; exploration.reset(); feeding.reset(); combat.reset(); resetInput();
+  closeDialogs(); $('connection-error').textContent = ''; setLoading(true); previousPlayer = null; ended = false; lastHurtSound = -10; exploration.reset(); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); resetInput();
   const name = $<HTMLInputElement>('player-name').value.trim() || '無名小魚'; remember('name', name);
   lastJoin = {type:'join',name,color,mode,room,profileToken:profile.token,species:profile.selected};
   const oldSocket = socket; socket = null; oldSocket?.close();
@@ -234,12 +250,13 @@ function join(mode: 'quick'|'create'|'join', room?: string) {
     } else if(message.type === 'snapshot') {
       snapshot = message.snapshot; lastSnapshotReceivedAt=performance.now(); const me = snapshot.players.find(p => p.id === playerId); if(me && (!previousPlayer || (!previousPlayer.alive && me.alive))) {respawning=false;clearTimeout(respawnTimeout);syncProfileControls();updateProfileDisplays(profileClient.getState());resetInput(me);} renderer.setState(snapshot, playerId); updateHud();
     } else if(message.type === 'error') {
+      adaptations.reject();
       if(connecting) { if(recovering && ownsPrivateRoom && message.message.includes('找不到')) { socket = null; current.close(); setLoading(false); recovering = false; join('create'); toast('原海域已關閉，已為你建立新海域；請分享新的邀請碼。'); return; } showJoinError(message.message); socket = null; current.close(); } else {if(respawning){respawning=false;clearTimeout(respawnTimeout);syncProfileControls();updateProfileDisplays(profileClient.getState());}toast(message.message);}
     }
   };
   current.onclose = () => {
     if(socket !== current || intentionalClose) return;
-    clearTimeout(joinTimeout); resetInput();
+    clearTimeout(joinTimeout); adaptations.reset(); resetInput();
     if(connecting) showJoinError('暫時連不上這片海。請確認伺服器已啟動，再試一次。');
     else if(active) { active = false; closeDialogs(); showDialog('disconnect-dialog'); }
   };
@@ -248,7 +265,7 @@ function join(mode: 'quick'|'create'|'join', room?: string) {
 function showJoinError(message: string) { clearTimeout(joinTimeout); setLoading(false); $('connection-error').textContent = message; if(document.body.classList.contains('playing')) { closeDialogs(); $('disconnect-message').textContent = message; showDialog('disconnect-dialog'); } }
 function goHome() {
   respawning=false;clearTimeout(respawnTimeout);
-  intentionalClose = true; recovering = false; ownsPrivateRoom = false; clearTimeout(joinTimeout); feeding.reset(); combat.reset(); resetInput(); socket?.close(); socket = null; active = false; snapshot = null; playerId = null; previousPlayer = null; ended = false;
+  intentionalClose = true; recovering = false; ownsPrivateRoom = false; clearTimeout(joinTimeout); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); resetInput(); socket?.close(); socket = null; active = false; snapshot = null; playerId = null; previousPlayer = null; ended = false;
   setLoading(false); closeDialogs(); renderer.setState(null,null); $('landing').hidden = false; $('hud').hidden = true; document.body.classList.remove('playing', 'hooked', 'fishing-urgent', 'surface-near', 'gull-carried', 'poisoned', 'netted'); exploration.reset(); $('fishing-panel').hidden = true; $('seagull-panel').hidden = true; $('surface-status').hidden = true; $('connection-error').textContent = '';
 }
 function updateSeagullHud(player: Player) {
@@ -372,6 +389,12 @@ function updateHud() {
   $('event-description').textContent = displayedEvent.description;
   $('event-time').textContent = `${Math.ceil(displayedEvent.remaining)}s`;
   exploration.update(player, snapshot, huntView);
+  challenges.update(player);
+  adaptations.update(player);
+  if (player.alive && player.adaptation && !previousPlayer?.adaptation && previousPlayer?.challenges?.runId === player.challenges?.runId) {
+    const chosen = getAdaptation(player.adaptation);
+    if (chosen) { audio.note('grow'); toast(`生存專長：${chosen.title} · 這條命持續生效`); }
+  }
   feeding.update(player, snapshot);
   combat.update(player, snapshot);
   if((huntView.phase==='approaching'||huntView.phase==='collecting')&&player.lastAttack?.kind==='miss')$('combat-feedback').hidden=true;
@@ -453,7 +476,7 @@ setInterval(()=>{
 let frame = 0;
 function animate(now: number){renderer.render(now);frame=requestAnimationFrame(animate);} frame=requestAnimationFrame(animate);
 window.addEventListener('resize',()=>renderer.resize());
-window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);socket?.close();catalog.destroy();catalogPreview.destroy();renderer.destroy();});
+window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);socket?.close();catalog.destroy();catalogPreview.destroy();challenges.destroy();adaptations.destroy();renderer.destroy();});
 const invite = new URLSearchParams(location.search).get('room'); if(invite) $<HTMLInputElement>('room-input').value = invite.toUpperCase();
 $('settings-button').onclick = () => { $<HTMLInputElement>('server-input').value = saved('server'); $('settings-error').textContent = ''; showDialog('settings-dialog'); };
 $('settings-form').addEventListener('submit', event => {

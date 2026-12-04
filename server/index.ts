@@ -241,6 +241,8 @@ export function createGameServer(options: GameServerOptions = {}) {
         const heading = input.heading as Record<string, unknown> | undefined;
         if (input.heading !== undefined && (!heading || typeof heading !== 'object' || typeof heading.x !== 'number' || typeof heading.y !== 'number' || !Number.isFinite(heading.x) || !Number.isFinite(heading.y) || (heading.depth !== undefined && (typeof heading.depth !== 'number' || !Number.isFinite(heading.depth))))) { error(client, '魚兒朝向無效。'); return; }
         room.setInput(client.id, { x: input.x, y: input.y, dive: typeof input.dive === 'number' ? input.dive : 0, boost: input.boost, bite: input.bite === true, ...(input.biteTargetId !== undefined ? { biteTargetId: input.biteTargetId as string } : {}), ...(heading ? { heading: { x: heading.x as number, y: heading.y as number, depth: typeof heading.depth === 'number' ? heading.depth : 0 } } : {}) });
+      } else if (message.type === 'adapt') {
+        if (!room.chooseAdaptation(client.id, message.adaptation, message.runId)) error(client, '現在無法選擇生存專長；請確認已吃滿 3 餐、自由游動中，且這條命尚未選擇。');
       } else if (message.type === 'respawn' && receivedAt - client.lastRespawn > 1000) {
         const profile = client.profileId ? await profiles.get(client.profileId) : null;
         const species = permittedSpecies(profile, message.species, room.players.get(client.id)?.species);

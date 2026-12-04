@@ -1,0 +1,5 @@
+.playtest-notice{width:100%;max-width:100%;min-width:0;margin:0 0 20px;padding:10px 12px;border:1px solid #d9cd8f42;border-radius:8px;background:#172f2ee6;color:#c5d2b4;font-size:12px;line-height:1.75;letter-spacing:0;text-align:left;overflow-wrap:anywhere}
+.playtest-notice strong{display:block;margin-bottom:3px;color:#e2e8b6;font-size:12px;font-weight:500}
+.hero-description+.playtest-notice{margin-top:-8px}
+#death-dialog .playtest-notice{margin-top:0;margin-bottom:18px}
+@media(max-width:760px){.playtest-notice{padding:9px 11px;margin-bottom:16px}}

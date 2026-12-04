@@ -1,0 +1,54 @@
+name: Playtest checks
+
+on:
+  push:
+    branches: [master, deploy/web-playtest]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playtest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: All simulation and real HTTP/WebSocket tests
+        run: node --import tsx --test --test-reporter=tap tests/*.test.ts
+      - name: Build client and server
+        run: pnpm build
+        env:
+          VITE_PUBLIC_PLAYTEST: "true"
+      - name: Build deployable container
+        run: docker build --build-arg VITE_PUBLIC_PLAYTEST=true -t youareafish:playtest .
+      - name: Verify non-root startup and platform port
+        run: |
+          docker run -d --name fish-smoke -e PORT=10000 -p 127.0.0.1:10000:10000 youareafish:playtest
+          trap 'docker logs fish-smoke; docker rm -f fish-smoke' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:10000/health; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:10000/health
+          curl --fail --silent http://127.0.0.1:10000/ > /dev/null
+          docker exec fish-smoke node -e "if(process.getuid()===0)process.exit(1); fetch('http://127.0.0.1:10000/api/profile',{method:'POST'}).then(async r=>{if(r.status!==201)throw Error(await r.text()); const b=await r.json(); if(!b.token||!b.profile)throw Error('Missing profile'); console.log('Non-root profile creation passed')}).catch(e=>{console.error(e);process.exit(1)})"
+          for attempt in $(seq 1 20); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' fish-smoke)
+            if [ "$status" = healthy ]; then exit 0; fi
+            if [ "$status" = unhealthy ]; then exit 1; fi
+            sleep 2
+          done
+          exit 1

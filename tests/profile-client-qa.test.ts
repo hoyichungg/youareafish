@@ -109,3 +109,42 @@ test('QA profile UI: a delayed purchase response cannot replace a newer confirme
   assert.equal(client.getState().profile!.coins, 2);
   assert.equal(client.getState().profile!.lifetimeXp, 62);
 });
+
+test('QA profile UI: a resumed identity survives storage becoming unreadable without creating another save', async () => {
+  const saved = storage(); let readsBlocked = false, creations = 0;
+  const request = async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/health')) return response({ serverId: 'A' });
+    if (init?.method === 'POST') { creations++; return response({ profile: profile(), token: 'original-token' }, 201); }
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer original-token');
+    return response({ profile: profile(20, ['sea-bass', 'mackerel'], 20, 1) });
+  };
+  const original = new ProfileClient('ws://ocean.example/ws', { fetch: request, storage: saved }); await original.load();
+  const resumed = new ProfileClient('ws://ocean.example/ws', { fetch: request, storage: {
+    ...saved, getItem: key => { if (readsBlocked) throw new Error('browser storage disabled'); return saved.getItem(key); },
+    setItem: (key, value) => { if (readsBlocked) throw new Error('browser storage disabled'); saved.setItem(key, value); },
+  } });
+  await resumed.load();
+  readsBlocked = true;
+  await resumed.load();
+  assert.equal(resumed.getState().status, 'ready');
+  assert.equal(resumed.getState().token, 'original-token');
+  assert.equal(resumed.getState().profile!.coins, 20);
+  assert.equal(resumed.getState().storageWarning, true);
+  assert.equal(creations, 1, 'reloading during a storage failure must not create a second identity');
+});
+
+test('QA profile UI: a failed preference write cannot restore the older fish on reload', async () => {
+  const saved = storage(); let writesBlocked = false;
+  const request = async (url: string) => url.endsWith('/health') ? response({ serverId: 'A' }) : response({ profile: profile(), token: 'original-token' });
+  const client = new ProfileClient('ws://ocean.example/ws', { fetch: request, storage: {
+    ...saved, setItem: (key, value) => { if (writesBlocked) throw new Error('quota exceeded'); saved.setItem(key, value); },
+  } });
+  await client.load();
+  assert.equal([...saved.values].find(([key]) => key.endsWith(':selected'))?.[1], 'sea-bass');
+  writesBlocked = true;
+  assert.equal(client.select('mackerel'), true);
+  await client.load();
+  assert.equal(client.getState().status, 'ready');
+  assert.equal(client.getState().selected, 'mackerel');
+  assert.equal(client.getState().storageWarning, true);
+});

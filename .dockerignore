@@ -4,4 +4,14 @@ dist-server
 release
 .git
 .env
+.env.*
+.data
+.aws
+.codex
+.agents
+**/.env
+**/.env.*
+**/.data
+*.log
+.DS_Store
 artifacts

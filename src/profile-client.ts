@@ -44,13 +44,16 @@ export class ProfileClient {
   private key(name: string): string {return `fish:profile:${encodeURIComponent(this.address.scope)}:${encodeURIComponent(this.state.serverId)}:${name}`;}
   private read(name: string): string {
     const key=this.key(name);
-    try {return this.storage?.getItem(key)??this.memory.get(key)??'';}catch {this.state.storageWarning=true;return this.memory.get(key)??'';}
+    // Keep this session's credentials and choices even if browser storage later
+    // becomes unavailable, or still contains an older value after a failed write.
+    if(this.memory.has(key))return this.memory.get(key)!;
+    try {const value=this.storage?.getItem(key)??'';this.memory.set(key,value);return value;}catch {this.state.storageWarning=true;return '';}
   }
   private write(name: string, value: string): void {
     const key=this.key(name);this.memory.set(key,value);
     try {if(!this.storage)throw new Error('storage unavailable');this.storage.setItem(key,value);}catch {this.state.storageWarning=true;}
   }
-  private remove(name: string): void {const key=this.key(name);this.memory.delete(key);try{this.storage?.removeItem(key);}catch{this.state.storageWarning=true;}}
+  private remove(name: string): void {const key=this.key(name);this.memory.set(key,'');try{this.storage?.removeItem(key);}catch{this.state.storageWarning=true;}}
   private async request(path: string, method='GET', body?: unknown, creationKey?: string): Promise<unknown> {
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
     const headers:Record<string,string>={Accept:'application/json'};
