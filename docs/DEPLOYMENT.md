@@ -30,3 +30,10 @@
 免費試玩服務仍可能休眠；更新或重啟後會重置伺服器記憶體內的房間與玩家進度。
 
 參考：[Render 自動部署與 CI 整合](https://render.com/docs/deploys#automatic-deploys)。
+
+## 首次自動部署驗證（2026-12-04）
+
+- 推送版本：`be52af67bf7d6ea2545157d0101e82943ed34ac6`。
+- [GitHub Actions #4](https://github.com/hoyichungg/youareafish/actions/runs/47299633179) 於台灣時間 **16:43:14** 完成；492 項測試全數通過，0 失敗、0 跳過，型別、前後端、Docker 與非 root 容器健康檢查皆成功。
+- [Render 部署紀錄](https://dashboard.render.com/web/srv-dc9699nlk1mc73duh7b0/deploys/dep-dc97q9lg1s2s73aah4qg) 顯示同一版本於 **16:43:18** 由 **Auto-Deploy** 觸發，耗時 34.2 秒，結果 **Deploy succeeded / Live**。沒有使用 Manual Deploy 或 Deploy Hook 觸發這次發布。
+- 發布後公開 `/health` 回傳 `status: ok`，確認服務正常。前述「push → CI 成功 → 自動部署」已有完整實際紀錄，不只是設定檔宣告。
