@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { giantMouth } from '../shared/giant-locomotion';
 import { KAIJU_RULES, MILITARY_LABELS, type MilitaryUnit } from '../shared/kaiju';
 import { WORLD, type Player, type RoomSnapshot, type Vec } from '../shared/types';
 import { createMilitaryModel, type MilitaryModel } from './military-models';
@@ -18,7 +19,29 @@ const dispose = (object: THREE.Object3D) => {
 
 type Vehicle = { rig: MilitaryModel; label: HTMLDivElement; bar: HTMLDivElement; fireAt: number; flashAt: number; flash: THREE.Mesh };
 type Burst = { group: THREE.Group; sphere: THREE.Mesh; ring: THREE.Mesh; at: number; radius: number; transform: boolean };
-type Beam = { group: THREE.Group; materials: THREE.MeshBasicMaterial[] };
+type Beam = { group: THREE.Group; materials: THREE.MeshBasicMaterial[]; align: (origin: THREE.Vector3) => void };
+
+// Local X runs from the animated mouth to the fixed cast endpoint. Bring each
+// cross-section onto the original line over the first fifth of the beam.
+function bendBeam(geometry: THREE.CylinderGeometry) {
+  const vertices = geometry.getAttribute('position') as THREE.BufferAttribute;
+  vertices.setUsage(THREE.DynamicDrawUsage);
+  const rest = vertices.clone(), length = KAIJU_RULES.atomicRange;
+  const weight = Float32Array.from({ length: vertices.count }, (_, i) => {
+    const x = rest.getX(i);
+    return (length - x) * THREE.MathUtils.smoothstep(x, 0, length * .2);
+  });
+  return (origin: THREE.Vector3) => {
+    const span = Math.max(1, length - origin.x);
+    for (let i = 0; i < vertices.count; i++) {
+      const amount = weight[i] / span;
+      vertices.setY(i, rest.getY(i) + origin.y * amount);
+      vertices.setZ(i, rest.getZ(i) + origin.z * amount);
+    }
+    vertices.needsUpdate = true;
+    geometry.computeBoundingSphere();
+  };
+}
 
 /** Military visuals are snapshot-only: clients never decide hits or damage. */
 export class KaijuBattleRenderer {
@@ -41,7 +64,8 @@ export class KaijuBattleRenderer {
     for (const mesh of [this.projectileHeads, this.projectileTrails]) { mesh.count = 0; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); parent.add(mesh); }
   }
 
-  update(snapshot: RoomSnapshot, visualTime: number, dt: number, camera: THREE.Camera): void {
+  update(snapshot: RoomSnapshot, visualTime: number, dt: number, camera: THREE.Camera,
+    mouthAt?: (id: string) => THREE.Vector3 | undefined): void {
     this.time = visualTime; this.units = snapshot.military ?? [];
     const ids = new Set<string>(), smoothing = 1 - Math.exp(-dt * 16);
     for (const unit of this.units) {
@@ -112,14 +136,19 @@ export class KaijuBattleRenderer {
       beamIds.add(player.id);
       let beam = this.beams.get(player.id);
       if (!beam) { beam = this.createBeam(); this.beams.set(player.id, beam); this.parent.add(beam.group); }
-      beam.group.position.copy(world(kaiju.atomicOrigin));
-      const direction = new THREE.Vector3(kaiju.atomicHeading.x, -(kaiju.atomicHeading.depth ?? 0), kaiju.atomicHeading.y).normalize();
-      beam.group.quaternion.setFromUnitVectors(axis, direction);
+      // Keep the snapshot endpoint fixed as the animated head leaves its cast pose.
+      const start = world(kaiju.atomicOrigin);
+      const heading = new THREE.Vector3(kaiju.atomicHeading.x, -(kaiju.atomicHeading.depth ?? 0), kaiju.atomicHeading.y).normalize();
+      beam.group.position.copy(mouthAt?.(player.id) ?? world(giantMouth(player)));
+      const span = heading.multiplyScalar(KAIJU_RULES.atomicRange).add(start).sub(beam.group.position);
+      const length = span.length();
+      beam.group.quaternion.setFromUnitVectors(axis, span.normalize());
       const remaining = kaiju.atomicUntil - visualTime, elapsed = KAIJU_RULES.atomicDuration - remaining;
       const envelope = Math.min(1, elapsed / .08, remaining / .2);
       beam.materials[0].opacity = .12 * envelope; beam.materials[1].opacity = .85 * envelope;
       beam.materials[2].opacity = .6 * envelope; beam.materials[3].opacity = .22 * envelope;
-      beam.group.scale.set(1, 1 + Math.sin(visualTime * 44) * .035, 1 + Math.cos(visualTime * 39) * .035);
+      beam.group.scale.set(length / KAIJU_RULES.atomicRange, 1 + Math.sin(visualTime * 44) * .035, 1 + Math.cos(visualTime * 39) * .035);
+      beam.align(beam.group.worldToLocal(start));
     }
     for (const [id, beam] of this.beams) if (!beamIds.has(id)) { this.parent.remove(beam.group); dispose(beam.group); this.beams.delete(id); }
     const visibleBlasts = (snapshot.kaijuBlasts ?? []).filter(blast => visualTime - blast.at < 1.2).sort((a, b) => world(a).distanceToSquared(camera.position) - world(b).distanceToSquared(camera.position)).slice(0, this.effectsLimit);
@@ -151,11 +180,13 @@ export class KaijuBattleRenderer {
     const material = (color: string, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
     const materials = [material('#28bdf5', .12), material('#d3faff', .85), material('#8aefff', .6), material('#6bdaff', .22)];
     const length = KAIJU_RULES.atomicRange;
-    const glow = new THREE.Mesh(new THREE.CylinderGeometry(45 + KAIJU_RULES.atomicRadius, 45, length, 16, 1, true).rotateZ(-Math.PI / 2).translate(length / 2, 0, 0), materials[0]);
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(36, 12, length, 12, 1, false).rotateZ(-Math.PI / 2).translate(length / 2, 0, 0), materials[1]);
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(KAIJU_RULES.atomicBase + KAIJU_RULES.atomicRadius, KAIJU_RULES.atomicBase, length, 16, 15, true).rotateZ(-Math.PI / 2).translate(length / 2, 0, 0), materials[0]);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(36, 12, length, 12, 15, false).rotateZ(-Math.PI / 2).translate(length / 2, 0, 0), materials[1]);
     const flare = new THREE.Mesh(new THREE.SphereGeometry(35, 12, 8), materials[2]);
     const end = new THREE.Mesh(new THREE.RingGeometry(210, 245, 24).rotateY(Math.PI / 2).translate(length, 0, 0), materials[3]);
-    group.add(glow, core, flare, end); return { group, materials };
+    group.add(glow, core, flare, end);
+    const bendGlow = bendBeam(glow.geometry), bendCore = bendBeam(core.geometry);
+    return { group, materials, align(origin) { bendGlow(origin); bendCore(origin); } };
   }
 
   private createBurst(id: string, point: Vec, at: number, radius: number, transform: boolean): void {

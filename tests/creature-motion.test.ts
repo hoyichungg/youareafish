@@ -55,3 +55,50 @@ test('hit feedback fades once from an authoritative hit, including time zero',()
   assert.equal(creatureHitStrength(undefined,0),0);assert.equal(creatureHitStrength(2,1),0);
   assert.ok(creatureHitStrength(0,0)>creatureHitStrength(0,.12));assert.equal(creatureHitStrength(0,.24),0);
 });
+
+test('schoolmates beat independently even during a stationary snapshot, with a faster sweep during travel', () => {
+  function strokes(speed: number) {
+    const scene = new THREE.Group(), renderer = new MarineSpeciesRenderer(scene);
+    const fish: Food[] = ['f12', 'f21'].map(id => ({
+      id, kind: 'fish', species: 'anchovy', x: WORLD.width / 2, y: WORLD.height / 2, depth: 700, size: 12, value: 3,
+    }));
+    renderer.update(fish, 0, 0);
+    const parts = scene.children.filter((p): p is THREE.InstancedMesh => p instanceof THREE.InstancedMesh && p.count > 0);
+    assert.equal(parts.length, 5, 'same five shared meshes for both anchovies');
+    const tip = new THREE.Vector3(), body = new THREE.Matrix4(), tail = new THREE.Matrix4();
+    const offsets: number[] = [];
+    let separated = 0;
+    for (let frame = 0; frame < 120; frame++) {
+      for (const f of fish) f.x += speed / 60;
+      renderer.update(fish, frame / 60, 1 / 60);
+      parts[0].getMatrixAt(0, body);
+      parts[1].getMatrixAt(0, tail);
+      const relative = body.invert().multiply(tail);
+      offsets.push(tip.set(-1.66, .64, 0).applyMatrix4(relative).z);
+      assert.ok(tip.set(-.8, 0, 0).applyMatrix4(relative).distanceTo(new THREE.Vector3(-.8, 0, 0)) < .00001, 'tail stays anchored');
+      separated = Math.max(separated, Math.abs(renderer.getMatrix('f12')!.elements[13] - renderer.getMatrix('f21')!.elements[13]));
+    }
+    assert.ok(separated > .5, 'fish should not bob in sync');
+    renderer.dispose();
+    return Math.max(...offsets) - Math.min(...offsets);
+  }
+  const idle = strokes(0);
+  assert.ok(idle > .35);
+  assert.ok(strokes(125) > idle * 1.65);
+});
+
+test('prawn abdomen flexes independently of its head without adding a fourth mesh', () => {
+  const scene = new THREE.Group(), renderer = new MarineSpeciesRenderer(scene);
+  const prawn: Food = { id: 'p', kind: 'shrimp', species: 'prawn', x: WORLD.width / 2, y: WORLD.height / 2, depth: 700, size: 10, value: 2 };
+  const heights: number[] = [];
+  for (let i = 0; i < 50; i++) {
+    renderer.update([prawn], i / 25, .04);
+    const parts = scene.children.filter((p): p is THREE.InstancedMesh => p instanceof THREE.InstancedMesh && p.count > 0);
+    assert.equal(parts.length, 3);
+    const abdomen = new THREE.Matrix4();
+    parts[1].getMatrixAt(0, abdomen);
+    heights.push(new THREE.Vector3(-.95, .77, 0).applyMatrix4(abdomen).applyMatrix4(renderer.getMatrix('p')!.invert()).y);
+  }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > .4);
+  renderer.dispose();
+});

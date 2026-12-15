@@ -15,7 +15,7 @@ import { getPlayerMaxHp } from '../shared/kaiju';
 import { MobileControls } from './mobile-controls';
 import { MOBILE_CONTROLS_QUERY, mobileControlInstruction } from './control-instructions';
 import { ProfileClient, type ProfileState } from './profile-client';
-import { FishSelection, fishSelectionMarkup, fishSelectionDialogMarkup } from './fish-selection';
+import { FishSelection, fishSelectionDialogMarkup } from './fish-selection';
 import { MarineCatalog, marineCatalogMarkup } from './marine-catalog';
 import { CatalogPreview } from './catalog-preview';
 import { catalogShortcut } from './catalog-shortcut';
@@ -27,34 +27,22 @@ import { PALETTE, STAGES, FISHING_CAUGHT_ANIMATION_SECONDS, SEAGULL_CARRY_ANIMAT
 import { depthToMeters, getSpecies } from '../shared/ecology';
 import { explorationMarkup, ExplorationHud } from './exploration';
 import './mobile.css';
+import { bindLagoon, lagoonMarkup, playLabel, updateLagoon } from './lagoon';
+import { singlePlayer } from './game-mode';
+import './tide.css';
+
+const solo = singlePlayer ? await import('./solo') : null;
+let soloSession: import('./solo').SoloSession | null = null;
+document.body.classList.toggle('solo', !!solo);
 
 const fishIcon = `<svg viewBox="0 0 40 28" fill="none" aria-hidden="true"><path d="M29 14c-5-10-18-10-25 0 7 10 20 10 25 0Zm0 0 8-8v16l-8-8Z" fill="currentColor"/><circle cx="11" cy="12" r="1.7" fill="#092b32"/></svg>`;
 const arrow = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const publicPlaytestNotice = import.meta.env.VITE_PUBLIC_PLAYTEST === 'true'
+const publicPlaytestNotice = !solo && import.meta.env.VITE_PUBLIC_PLAYTEST === 'true'
   ? '<p class="playtest-notice"><strong>免費試玩海域</strong>閒置後可能休眠；服務重啟／更新時金幣、解鎖與圖鑑會重置。</p>'
   : '';
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <canvas id="ocean" aria-label="海洋遊戲場景" tabindex="0"></canvas>
-  <div class="vignette"></div>
-  <header class="topbar"><a class="brand" href="#" aria-label="你是一條魚，返回首頁">${fishIcon}<span>YOU ARE<br><b>A FISH.</b></span></a>
-    <nav><span class="edition">3D 海洋生存實驗 <i> / </i> ALPHA 0.2</span><button class="nav-button" id="catalog-button" aria-haspopup="dialog" aria-controls="catalog-dialog" title="海洋圖鑑（B）">圖鑑 <kbd>B</kbd></button><button class="nav-button" id="settings-button">連線設定</button><button class="nav-button" id="help-button">怎麼玩 <span>↗</span></button><button class="sound-button" id="sound" aria-label="開啟音效" title="開啟音效">♫<span class="sound-off"></span></button></nav>
-  </header>
-  <main id="landing">
-    <div class="hero-copy"><div class="eyebrow"><span></span> 一片海，無數種活法</div>
-    <h1>你是<br><span>一條魚</span><i>。</i></h1><p class="hero-description">海很大，你還很小。<br>從淺灘到深海，長大、發現，活過下一秒。</p>
-    ${publicPlaytestNotice}
-    <form id="join-form"><label class="field-label" for="player-name">這片海該怎麼稱呼你？</label><div class="name-field"><span class="tiny-fish">${fishIcon}</span><input id="player-name" maxlength="16" placeholder="給小魚取個名字" autocomplete="nickname" aria-label="小魚的名字"/><span class="name-mark">✦</span></div>
-    <div class="fish-choice"><span>挑一抹魚色</span><div id="colors" role="group" aria-label="選擇魚的顏色"></div></div>
-    ${fishSelectionMarkup}
-    <button type="submit" class="primary-button" id="play-button" disabled><span>潛入海裡</span>${arrow}</button>
-    <div class="friends-row"><button type="button" id="create-room" disabled>建立好友海域</button><span>·</span><button type="button" id="join-room" disabled>用邀請碼加入 ↗</button></div>
-    <p id="connection-error" class="error" role="alert"></p></form>
-    <div class="hero-caption"><span class="status-dot"></span><span>3D 即時多人冒險</span><span class="caption-dot">•</span><span>每片海最多 12 條魚</span></div>
-    </div>
-    <div class="field-notes"><div class="note-line"></div><span>遇見今天的你</span><strong>一口一口，長成海洋傳說。</strong><small>FIG. 001 — THE LITTLE OPTIMIST</small></div>
-    <div class="depth-label"><span>THE OPEN WATER</span><b>24<span>m</span></b><i></i><small>一切冒險，從這裡開始</small></div>
-    <footer class="landing-footer"><div class="survival-item"><span class="survival-number">01</span><div><b>吃點好的</b><span>咬倒獵物、吃下肉塊，慢慢長大</span></div></div><div class="survival-item"><span class="survival-number">02</span><div><b>保持警覺</b><span>觀察眼前的海洋，隨時調整方向</span></div></div><div class="survival-item"><span class="survival-number">03</span><div><b>一起冒險</b><span>叫上朋友，共游同一片海</span></div></div><span class="footer-sign">SMALL FISH.<br>BIG OCEAN.</span></footer>
-  </main>
+  ${lagoonMarkup(publicPlaytestNotice)}
   <section id="hud" hidden aria-label="遊戲資訊"><div class="player-card glass"><div class="player-top"><span class="player-avatar">${fishIcon}</span><div><b id="hud-name"></b><span id="hud-stage"></span></div><span id="hud-level">01</span></div><div class="health-row"><b>生命 <span id="health-value">100 / 100</span></b><small id="food-count"></small></div><div id="health-meter" class="health-track" role="progressbar" aria-label="生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="health-bar"></i></div><div id="poison-status" hidden role="status"></div><div class="progress-track"><i id="growth-bar"></i></div><div class="progress-label"><span>成長進度</span><span id="growth-label"></span></div><div class="player-wallet"><span>本局 <b id="hud-run-coins">+0 ◈</b></span><span>金幣 <b id="hud-coins">—</b></span><small id="hud-lifetime-xp">累積經驗 —</small></div></div>
     <div class="event-card glass" id="ocean-event"><span class="event-dot"></span><div><b id="event-title">寧靜海域</b><small id="event-description"></small></div><span id="event-time"></span></div>
     <button id="mobile-info-toggle" type="button" aria-expanded="false" aria-controls="mobile-details">海域資訊</button>
@@ -107,7 +95,7 @@ const feeding = new FeedingFeedback();
 const combat = new CombatFeedback();
 const challenges = new ChallengesHud();
 const adaptations = new AdaptationPicker((adaptation, runId) => {
-  if (!active || socket?.readyState !== WebSocket.OPEN) { adaptations.reject(); return; }
+  if (!active || (!soloSession && socket?.readyState !== WebSocket.OPEN)) { adaptations.reject(); return; }
   resetInput();
   send({ type: 'adapt', adaptation, runId });
   canvas.focus();
@@ -151,7 +139,8 @@ const catalog = new MarineCatalog({
   onClose: () => { catalogPreview.hide(); resetInput(); if (active && !anyDialog()) canvas.focus(); },
 });
 function profileWebsocketUrl(): string {try{return websocketUrl();}catch{return saved('server')||new URLSearchParams(location.search).get('server')||'invalid';}}
-let profileClient = new ProfileClient(profileWebsocketUrl());
+let profileClient = solo ? solo.createSoloProfile() : new ProfileClient(profileWebsocketUrl());
+bindLagoon(() => profileClient);
 let discoveryProfile = '', knownDiscoveries = new Set<string>();
 const selection = new FishSelection(profileClient, {
   beforeOpen:()=>resetInput(),
@@ -165,6 +154,7 @@ const selection = new FishSelection(profileClient, {
 });
 function profileReady(): boolean {const state=profileClient.getState();return state.status==='ready'&&!state.busySpecies&&!!state.token&&!!state.profile?.unlockedSpecies.includes(state.selected);}
 function syncProfileControls(): void {
+  updateLagoon(profileClient, connecting);
   const disabled=connecting||!profileReady();
   for(const id of ['play-button','create-room','join-room','respawn-button'])$<HTMLButtonElement>(id).disabled=disabled;
   $<HTMLButtonElement>('respawn-button').disabled=disabled||respawning;
@@ -193,10 +183,46 @@ function respawnSelected(): void {
   clearTimeout(respawnTimeout);respawnTimeout=setTimeout(()=>{respawning=false;syncProfileControls();updateProfileDisplays(profileClient.getState());if(active)toast('重生尚未收到回應，請再試一次。');},6000);
   send({type:'respawn',species:profileClient.getState().selected});
 }
+if (solo) {
+  $('connection-status').textContent = '單人海域';
+  $('copy-room').hidden = true;
+  $('app').insertAdjacentHTML('beforeend', `
+    <dialog id="pause-dialog" aria-labelledby="pause-title">
+      <span class="dialog-eyebrow">單人海域</span><h2 id="pause-title">遊戲已暫停</h2>
+      <p class="dialog-intro">整片海域已暫停。按 P 或點「繼續游動」回到遊戲。</p>
+      <button id="resume-button" class="primary-button" autofocus>繼續游動</button>
+      <button id="pause-home">結束這一局，回到首頁</button>
+    </dialog>`);
+  const pause = $<HTMLDialogElement>('pause-dialog');
+  const pauseGame = () => {
+    if (!active || !soloSession || anyDialog() || !snapshot?.players.find(p => p.id === playerId)?.alive) return;
+    showDialog('pause-dialog');
+    soloSession.setPaused(true);
+    audio.update(false, 0, false);
+  };
+  $('pause-button').onclick = pauseGame;
+  $('pause-home').onclick = goHome;
+  $('resume-button').onclick = () => pause.close();
+  pause.addEventListener('close', () => {
+    if (pause.open || !soloSession?.paused) return;
+    soloSession.setPaused(false);
+    canvas.focus();
+  });
+  window.addEventListener('keydown', event => {
+    if (event.code !== 'KeyP' || event.repeat || event.ctrlKey || event.metaKey || event.altKey || !active) return;
+    if (pause.open) pause.close();
+    else pauseGame();
+  });
+  $('help-dialog').querySelector('.dialog-intro')!.textContent = '按 P 或點上方暫停鍵，就可以讓整片單人海域停下來。';
+  document.querySelector<HTMLElement>('.ranking-title > span')!.textContent = '本局成長';
+}
 void profileClient.load();
 
 const timeText = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
-const send = (message: ClientMessage) => { if(socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); };
+const send = (message: ClientMessage) => {
+  if (soloSession) soloSession.send(message);
+  else if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+};
 function resetInput(player = snapshot?.players.find(p => p.id === playerId),preserveAirBite=false) {
   resettingInput = true;
   kaijuControls.reset();
@@ -257,14 +283,21 @@ function drawColors() {
   for (const [i, value] of PALETTE.entries()) {
     const button = document.createElement('button'); button.type = 'button'; button.className = `color-choice${color === value ? ' selected' : ''}`;
     button.style.setProperty('--fish-color', value); button.setAttribute('aria-label', ['日光金', '海沫綠', '珊瑚紫', '夕照粉', '浪花藍', '海草綠'][i]); button.setAttribute('aria-pressed', String(color === value));
-    button.onclick = () => { color = value; remember('color', color); drawColors(); renderer.setPreviewFish(profileClient.getState().selected,color); }; $('colors').append(button);
+    button.onclick = () => {
+      color = value; remember('color', color);
+      for (const choice of $('colors').children) {
+        choice.classList.toggle('selected', choice === button);
+        choice.setAttribute('aria-pressed', String(choice === button));
+      }
+      renderer.setPreviewFish(profileClient.getState().selected,color);
+    }; $('colors').append(button);
   }
 }
 drawColors(); $<HTMLInputElement>('player-name').value = saved('name');
 function setLoading(value: boolean) {
   connecting = value;
   syncProfileControls();
-  $('play-button').innerHTML = value ? '<span class="spinner"></span><span>正在尋找你的海…</span>' : `<span>潛入海裡</span>${arrow}`;
+  $('play-button').innerHTML = value ? '<span class="spinner"></span><span>正在尋找你的海…</span>' : playLabel;
 }
 function websocketUrl(): string {
   const configured = saved('server') || new URLSearchParams(location.search).get('server') || import.meta.env.VITE_GAME_SERVER_URL;
@@ -272,7 +305,7 @@ function websocketUrl(): string {
   return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
 }
 function join(mode: 'quick'|'create'|'join', room?: string) {
-  if (connecting) return;
+  if (connecting || (solo && mode !== 'quick')) return;
   const profile=profileClient.getState();
   if(!profileReady()) { $('connection-error').textContent='請先讀取海洋紀錄，再選擇已解鎖的魚種。'; return; }
   if (!recovering) ownsPrivateRoom = mode === 'create';
@@ -281,6 +314,12 @@ function join(mode: 'quick'|'create'|'join', room?: string) {
   lastJoin = {type:'join',name,color,mode,room,profileToken:profile.token,species:profile.selected};
   const oldSocket = socket; socket = null; oldSocket?.close();
   intentionalClose = false;
+  if (solo) {
+    soloSession?.close();
+    soloSession = new solo.SoloSession(profileClient,receive);
+    soloSession.send(lastJoin);
+    return;
+  }
   try { socket = new WebSocket(websocketUrl()); } catch (e) { showJoinError(e instanceof Error ? e.message : '連線設定有誤。'); return; }
   const current = socket;
   joinTimeout = setTimeout(() => { if (connecting && socket === current) { showJoinError('海域沒有回應，請確認遊戲伺服器已啟動後重試。'); socket = null; current.close(); } }, 9000);
@@ -288,6 +327,17 @@ function join(mode: 'quick'|'create'|'join', room?: string) {
   current.onmessage = event => {
     if (socket !== current) return;
     let message: ServerMessage; try { message = JSON.parse(event.data); } catch { return; }
+    receive(message);
+  };
+  current.onclose = () => {
+    if(socket !== current || intentionalClose) return;
+    clearTimeout(joinTimeout); audio.update(false,0,false); adaptations.reset(); resetInput();
+    if(connecting) showJoinError('暫時連不上這片海。請確認伺服器已啟動，再試一次。');
+    else if(active) { active = false; closeDialogs(); showDialog('disconnect-dialog'); }
+  };
+  current.onerror = () => { /* Close event provides the actionable connection state. */ };
+}
+function receive(message:ServerMessage) {
     if(message.type === 'welcome') {
       clearTimeout(joinTimeout); setLoading(false); recovering = false; active = true; playerId = message.id; $('room-code').textContent = message.room;
       // The catalog can already be open while the join request is in flight.
@@ -299,19 +349,16 @@ function join(mode: 'quick'|'create'|'join', room?: string) {
       snapshot = message.snapshot; lastSnapshotReceivedAt=performance.now(); const me = snapshot.players.find(p => p.id === playerId); if(me && (!previousPlayer || (!previousPlayer.alive && me.alive))) {respawning=false;clearTimeout(respawnTimeout);syncProfileControls();updateProfileDisplays(profileClient.getState());resetInput(me);} renderer.setState(snapshot, playerId); updateHud();
     } else if(message.type === 'error') {
       adaptations.reject();
-      if(connecting) { if(recovering && ownsPrivateRoom && message.message.includes('找不到')) { socket = null; current.close(); setLoading(false); recovering = false; join('create'); toast('原海域已關閉，已為你建立新海域；請分享新的邀請碼。'); return; } showJoinError(message.message); socket = null; current.close(); } else {if(respawning){respawning=false;clearTimeout(respawnTimeout);syncProfileControls();updateProfileDisplays(profileClient.getState());}toast(message.message);}
+      if(connecting) { if(recovering && ownsPrivateRoom && message.message.includes('找不到')) { socket?.close(); socket = null; setLoading(false); recovering = false; join('create'); toast('原海域已關閉，已為你建立新海域；請分享新的邀請碼。'); return; } showJoinError(message.message); socket?.close(); socket = null; } else {if(respawning){respawning=false;clearTimeout(respawnTimeout);syncProfileControls();updateProfileDisplays(profileClient.getState());}toast(message.message);}
     }
-  };
-  current.onclose = () => {
-    if(socket !== current || intentionalClose) return;
-    clearTimeout(joinTimeout); adaptations.reset(); resetInput();
-    if(connecting) showJoinError('暫時連不上這片海。請確認伺服器已啟動，再試一次。');
-    else if(active) { active = false; closeDialogs(); showDialog('disconnect-dialog'); }
-  };
-  current.onerror = () => { /* Close event provides the actionable connection state. */ };
 }
 function showJoinError(message: string) { clearTimeout(joinTimeout); setLoading(false); $('connection-error').textContent = message; if(document.body.classList.contains('playing')) { closeDialogs(); $('disconnect-message').textContent = message; showDialog('disconnect-dialog'); } }
 function goHome() {
+  soloSession?.close(); soloSession = null;
+  audio.update(false,0,false);
+  clearTimeout(toastTimeout);
+  $('toast').classList.remove('visible');
+  if (!solo) void profileClient.refreshPopulation();
   setMobileDetails(false, false);
   respawning=false;clearTimeout(respawnTimeout);
   intentionalClose = true; recovering = false; ownsPrivateRoom = false; clearTimeout(joinTimeout); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); kaijuHud.reset(); resetInput(); socket?.close(); socket = null; active = false; snapshot = null; playerId = null; previousPlayer = null; ended = false;
@@ -445,6 +492,7 @@ function updateHud() {
   $('event-title').textContent = displayedEvent.title;
   $('event-description').textContent = displayedEvent.description;
   $('event-time').textContent = `${Math.ceil(displayedEvent.remaining)}s`;
+  audio.update(player.alive, player.depth ?? 260, player.boosting);
   exploration.update(player, snapshot, huntView);
   challenges.update(player);
   adaptations.update(player);
@@ -461,9 +509,13 @@ function updateHud() {
   if((huntView.phase==='approaching'||huntView.phase==='collecting')&&player.lastAttack?.kind==='miss')$('combat-feedback').hidden=true;
   updateSeagullHud(player);
   updateFishingHud(player);
-  $('player-count').textContent = `${snapshot.players.length} / 12`;
+  $('player-count').textContent = solo ? '單人' : `${snapshot.players.length} / 12`;
   const ranking = [...snapshot.players].sort((a,b)=>b.food-a.food).slice(0,5);
-  $('leaderboard').replaceChildren(...ranking.map((p,i) => { const li = document.createElement('li'); if(p.id === playerId) li.classList.add('self'); const index = document.createElement('span'); index.textContent = String(i+1).padStart(2,'0'); const name = document.createElement('b'); name.textContent = p.name + (p.id === playerId ? '（你）' : '') + (!p.alive ? ' · 休息中' : ''); const score = document.createElement('small'); score.textContent = `${p.food}`; li.append(index,name,score); return li; }));
+  const leaderboardKey=JSON.stringify(ranking.map(p=>[p.id,p.name,p.food,p.alive]));
+  if ($('leaderboard').dataset.ranking !== leaderboardKey) {
+    $('leaderboard').dataset.ranking=leaderboardKey;
+    $('leaderboard').replaceChildren(...ranking.map((p,i) => { const li = document.createElement('li'); if(p.id === playerId) li.classList.add('self'); const index = document.createElement('span'); index.textContent = String(i+1).padStart(2,'0'); const name = document.createElement('b'); name.textContent = p.name + (p.id === playerId ? '（你）' : '') + (!p.alive ? ' · 休息中' : ''); const score = document.createElement('small'); score.textContent = `${p.food}`; li.append(index,name,score); return li; }));
+  }
   if(previousPlayer) { if(player.food > previousPlayer.food) audio.note('eat'); if(player.hp < previousPlayer.hp - 1 && snapshot.time-lastHurtSound>.4) { lastHurtSound=snapshot.time; audio.note('hurt'); document.body.classList.add('hurt'); setTimeout(()=>document.body.classList.remove('hurt'),350); } if(player.stage > previousPlayer.stage) { audio.note('grow'); toast(`長大了！${STAGES[player.stage].name} · 體型與咬擊力量提升`); } }
   const captureAnimation = (player.netResult?.kind==='caught'&&snapshot.time-player.netResult.at<NET_CAUGHT_ANIMATION_SECONDS) || (player.fishingResult?.kind === 'caught' && snapshot.time - player.fishingResult.at < FISHING_CAUGHT_ANIMATION_SECONDS) || (player.airborneResult?.kind === 'seagull' && snapshot.time - player.airborneResult.at < SEAGULL_CARRY_ANIMATION_SECONDS);
   if(!player.alive && !ended && !captureAnimation) { ended = true; resetInput(); const best = saveRun(player.food,player.survived); $('death-reason').textContent = player.deathReason || '大海記得你的冒險，再試一次吧。'; $('end-time').textContent = timeText(player.survived); $('end-food').textContent = `${player.food}`; $('end-kaiju').hidden = !player.kaiju; if(player.kaiju) $('end-kaiju').textContent = `巨獸生存 ${timeText(player.survived - (player.kaiju.startedAt - player.joinedAt))} · 擊毀軍備 ${player.kaiju.kills}`; $('end-best').textContent = `${best.food}`; closeDialogs(); showDialog('death-dialog'); }
@@ -570,10 +622,15 @@ function sendControlledInput(dt: number): void {
   if((huntView.phase==='approaching'||huntView.phase==='collecting')&&player.lastAttack?.kind==='miss')$('combat-feedback').hidden=true;
   send({type:'input',input:kaijuControls.apply(result.input,player,dt,stale)});
 }
+window.addEventListener('pagehide', () => { soloSession?.close(); audio.update(false,0,false); });
 let previousInputTime = performance.now();
 setInterval(()=>{const now=performance.now(),dt=(now-previousInputTime)/1000;previousInputTime=now;sendControlledInput(dt);},50);
 let frame = 0;
-function animate(now: number){renderer.render(now);frame=requestAnimationFrame(animate);} frame=requestAnimationFrame(animate);
+function animate(now: number) {
+  if (!soloSession?.paused) renderer.render(now);
+  frame = requestAnimationFrame(animate);
+}
+frame = requestAnimationFrame(animate);
 let lastControlWidth=window.innerWidth;
 window.addEventListener('resize',()=>{renderer.resize();if(window.innerWidth!==lastControlWidth){lastControlWidth=window.innerWidth;resetInput();}});
 window.addEventListener('pagehide',()=>{mobileControls?.destroy();cancelAnimationFrame(frame);socket?.close();catalog.destroy();catalogPreview.destroy();challenges.destroy();adaptations.destroy();kaijuHud.destroy();renderer.destroy();});
@@ -581,6 +638,7 @@ const invite = new URLSearchParams(location.search).get('room'); if(invite) $<HT
 $('settings-button').onclick = () => { $<HTMLInputElement>('server-input').value = saved('server'); $('settings-error').textContent = ''; showDialog('settings-dialog'); };
 $('settings-form').addEventListener('submit', event => {
   event.preventDefault(); const value = $<HTMLInputElement>('server-input').value.trim();
+  if(solo)return;
   if(value) { try { const url = new URL(value); if(!['wss:', 'ws:'].includes(url.protocol) || url.username || url.password || (location.protocol === 'https:' && url.protocol !== 'wss:')) throw new Error(); } catch { $('settings-error').textContent = '請輸入有效的 ws:// 或 wss:// 連線網址；加密網頁需使用 wss://。'; return; } }
   remember('server',value); goHome(); profileClient=new ProfileClient(profileWebsocketUrl()); selection.bind(profileClient); void profileClient.load();
 });

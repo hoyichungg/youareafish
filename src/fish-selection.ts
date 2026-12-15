@@ -2,7 +2,6 @@ import './fish-selection.css';
 import { PLAYABLE_FISH, getPlayableFish, type PlayableFish } from '../shared/playable-fish';
 import { ProfileClient, type ProfileState } from './profile-client';
 
-export const fishSelectionMarkup = `<div class="fish-selection-summary"><button id="choose-fish" type="button" aria-haspopup="dialog"><span><small>這次當一條</small><b id="selected-fish-name">正在讀取…</b></span><span class="select-fish-arrow">選擇魚種 ↗</span></button><span class="coin-balance" title="可用金幣"><i aria-hidden="true">◈</i><b id="landing-coins">—</b></span></div><div id="profile-status" role="status"><span id="profile-status-text">正在讀取你的海洋紀錄…</span><button id="profile-retry" type="button" hidden>重新讀取</button></div>`;
 export const fishSelectionDialogMarkup = `<dialog id="fish-selection-dialog" aria-labelledby="fish-selection-title"><button id="fish-selection-close" class="fish-modal-close" aria-label="關閉選魚視窗">×</button><div class="fish-selection-heading"><div><span class="dialog-eyebrow">YOUR NEXT ADVENTURE</span><h2 id="fish-selection-title">下一趟，你想當誰？</h2></div><div class="fish-wallet"><small>可用金幣</small><b>◈ <span id="selection-coins">—</span></b></div></div><p class="fish-selection-intro">每種魚都有自己的身手。用冒險賺到的金幣永久解鎖。</p><div id="selection-status" role="status" aria-live="polite"></div><button id="selection-retry" class="selection-retry" hidden>重新讀取紀錄</button><div id="fish-selection-grid"></div><div class="fish-selection-footer"><div><span id="selection-experience">累積經驗 —</span><small id="selection-storage-note">金幣與解鎖保存在這個海域伺服器。</small></div><button id="selection-confirm" class="primary-button" disabled>使用這條魚</button></div></dialog>`;
 type Context = 'home' | 'death';
 type Options = {beforeOpen:()=>void;onClose:(context:Context,confirmed:boolean)=>void;onState:(state:ProfileState)=>void;onSelect:(species:string)=>void};
@@ -64,7 +63,7 @@ export class FishSelection {
     el('selection-status').textContent=state.error||this.notice||(!loaded?'正在讀取金幣與魚種…':state.busySpecies?'正在確認解鎖，請稍候。':'兩種魚可直接選用；金幣不夠時，先出海累積。');
     el('selection-status').classList.toggle('failed',!!state.error);el('selection-retry').hidden=state.status!=='error';
     el('selection-experience').textContent=`累積經驗 ${loaded?profile?.lifetimeXp??0:'—'}`;
-    el('selection-storage-note').textContent=state.storageWarning?'此瀏覽器無法保存識別，關閉後可能無法取回紀錄。':'金幣與解鎖保存在這個海域伺服器。';
+    el('selection-storage-note').textContent=state.storageWarning?'此瀏覽器無法保存識別，關閉後可能無法取回紀錄。':document.body.classList.contains('solo')?'單人金幣與解鎖保存在此瀏覽器，與多人進度分開。':'金幣與解鎖保存在這個海域伺服器。';
     for(const fish of PLAYABLE_FISH) {
       const node=this.cards.get(fish.id)!,owned=loaded&&!!profile?.unlockedSpecies.includes(fish.id),chosen=owned&&state.selected===fish.id,busy=state.busySpecies===fish.id;
       node.classList.toggle('selected',chosen);node.classList.toggle('locked',loaded&&!owned);

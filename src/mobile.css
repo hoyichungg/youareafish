@@ -140,33 +140,6 @@
   .guide-grid{grid-template-columns:1fr}
   .guide-grid p,.dialog-intro,.guide-note{font-size:12px}
   .guide-grid h3{font-size:14px}
-  body:not(.playing) .topbar{padding:12px max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));top:var(--mobile-top);gap:8px}
-  body:not(.playing) .topbar nav{gap:2px}
-  body:not(.playing) .nav-button,body:not(.playing) .sound-button{min-height:44px;min-width:44px;font-size:11px}
-  body:not(.playing) .nav-button>span,body:not(.playing) .nav-button kbd{display:none}
-  body:not(.playing) #landing{height:100dvh;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;padding:calc(var(--mobile-top) + 84px) 24px calc(var(--mobile-bottom) + 28px)}
-  body:not(.playing) .hero-copy{position:relative;left:auto;top:auto;max-width:420px;width:100%;margin:0 auto;padding:0}
-  body:not(.playing) h1{font-size:52px;line-height:1.08;margin-bottom:15px}
-  body:not(.playing) h1>i{font-size:48px}
-  body:not(.playing) .eyebrow{font-size:10px;margin-bottom:16px}
-  body:not(.playing) .hero-description{font-size:13px;line-height:1.7;margin-bottom:16px;max-width:none}
-  body:not(.playing) .field-label{font-size:12px}
-  body:not(.playing) .name-field{height:50px}
-  body:not(.playing) .fish-choice{margin:14px 0;gap:12px}
-  body:not(.playing) .fish-choice>span{font-size:11px}
-  body:not(.playing) #colors{gap:2px}
-  body:not(.playing) .color-choice{width:29px;height:40px;border-radius:8px;background:transparent}
-  body:not(.playing) .color-choice:before{content:'';position:absolute;inset:10px 5px;background:var(--fish-color);border-radius:50%}
-  body:not(.playing) .color-choice.selected:after{inset:6px 1px;border-radius:50%}
-  body:not(.playing) .fish-selection-summary{padding:12px;margin-bottom:8px;min-height:56px}
-  body:not(.playing) .fish-selection-summary small,body:not(.playing) .select-fish-arrow{font-size:11px}
-  body:not(.playing) .fish-selection-summary b{font-size:14px}
-  body:not(.playing) #profile-status{font-size:11px;line-height:1.6;margin-bottom:12px}
-  body:not(.playing) .primary-button{min-height:54px;font-size:15px}
-  body:not(.playing) .friends-row{gap:8px;justify-content:space-between;margin-top:8px}
-  body:not(.playing) .friends-row button{font-size:12px;padding:6px}
-  body:not(.playing) .hero-caption{font-size:10px;line-height:1.6;margin-top:12px;justify-content:center}
-  body:not(.playing) .landing-footer,body:not(.playing) .depth-label{display:none}
 }
 
 @media(max-width:1100px) and (max-height:500px) and (orientation:landscape){
@@ -201,10 +174,4 @@
   #fishing-panel,#seagull-panel{top:calc(var(--mobile-top) + 94px);bottom:calc(var(--mobile-bottom) + 54px);max-height:none;width:min(360px,calc(100vw - var(--mobile-left) - var(--mobile-right) - 312px));padding:10px 14px}
   .fishing-heading h2,.seagull-heading h2{font-size:13px}
   #fishing-pull,#seagull-struggle{margin-top:8px;min-height:44px}
-  body:not(.playing) #landing{padding-top:calc(var(--mobile-top) + 68px)}
-  body:not(.playing) .hero-copy{max-width:620px}
-  body:not(.playing) h1{font-size:38px}
-  body:not(.playing) h1 br{display:none}
-  body:not(.playing) h1>i{font-size:34px}
-  body:not(.playing) .eyebrow{margin-bottom:10px}
 }

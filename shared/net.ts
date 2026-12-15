@@ -2,7 +2,8 @@ import type { Hazard, NetState, Vec } from './types';
 
 export const NET_RULES = {
   castSeconds: 1.1, radius: 130, height: 150,
-  minimumDepth: 120, maximumDepth: 260, sinkSpeed: 60,
+  minimumDepth: 120, maximumDepth: 345, sinkSpeed: 60,
+  spawnGrace: 10, shallowNetChance: .46, leadChance: .19,
   closingSeconds: 1.5, haulSpeed: 80, tightenSeconds: 1.2, tightenedScale: 0.78,
   bodyMargin: 0.25,
 } as const;
@@ -26,5 +27,7 @@ export function isInsideNet(netHazard: Pick<Hazard, 'x' | 'y' | 'radius' | 'net'
   if (!net) return false;
   const depth = point.depth ?? 260, margin = Math.max(0, size * NET_RULES.bodyMargin);
   if (depth < net.topDepth + margin || depth > net.bottomDepth - margin) return false;
-  return Math.hypot(point.x - netHazard.x, point.y - netHazard.y) + margin <= getNetRadiusAtDepth(net, netHazard.radius, depth);
+  // Projection onto the shrinking edge round-trips through world coordinates.
+  // Ignore that tiny rounding error when testing whether a swimmer is inside.
+  return Math.hypot(point.x - netHazard.x, point.y - netHazard.y) + margin <= getNetRadiusAtDepth(net, netHazard.radius, depth) + 1e-8;
 }

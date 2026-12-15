@@ -5,6 +5,8 @@ import { getSpecies, SPECIES } from '../shared/ecology';
 export type ProfileState = {
   status: 'idle' | 'loading' | 'ready' | 'error'; profile: ProfileView | null;
   selected: string; token: string; serverId: string; error: string; busySpecies: string | null; storageWarning: boolean;
+  /** Players across all rooms on this installation. Unknown is distinct from zero. */
+  population?: number;
 };
 type ProfileStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type ProfileFetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -33,6 +35,7 @@ export class ProfileClient {
   private address = {base:'',scope:''};
   private configurationError = '';
   private pendingLoad: Promise<void> | null = null;
+  private healthVersion = 0;
   constructor(websocketUrl: string, options: {fetch?: ProfileFetch;storage?: ProfileStorage} = {}) {
     this.requestFetch=options.fetch??((url,init)=>fetch(url,init));
     try {this.storage=options.storage??globalThis.localStorage;} catch {this.state.storageWarning=true;}
@@ -83,12 +86,15 @@ export class ProfileClient {
     this.pendingLoad=this.loadOnce().finally(()=>{this.pendingLoad=null;});return this.pendingLoad;
   }
   private async loadOnce(): Promise<void> {
+    this.healthVersion++;
+    this.state.population = undefined;
     this.state.status='loading';this.state.error='';this.publish();
     try {
       if(this.configurationError)throw new Error(this.configurationError);
       // Never send an old server's bearer token to a different installation on the same URL.
-      const health=await this.requestHealth();
-      if(this.state.serverId!==health) {this.state.profile=null;this.state.token='';this.state.serverId=health;}
+      const {serverId, population}=await this.requestHealth();
+      if(this.state.serverId!==serverId) {this.state.profile=null;this.state.token='';this.state.serverId=serverId;}
+      this.state.population = population;
       this.state.token=this.read('token');this.state.selected=this.read('selected')||DEFAULT_FISH_ID;
       if(this.state.token)this.accept(await this.request('/api/profile'));
       else {
@@ -99,13 +105,29 @@ export class ProfileClient {
     } catch(error) {this.state.status='error';this.state.error=messageOf(error);}
     this.publish();
   }
-  private async requestHealth(): Promise<string> {
+  /** Landing-page refreshes must never switch profiles or send a bearer token. */
+  async refreshPopulation(): Promise<void> {
+    if (this.pendingLoad || this.state.status !== 'ready') return;
+    const version = ++this.healthVersion;
+    let population: number | undefined;
+    try {
+      const health = await this.requestHealth();
+      if (health.serverId === this.state.serverId) population = health.population;
+    } catch { /* A missing count does not invalidate a loaded profile. */ }
+    // A later refresh or a full reload owns the current installation and count.
+    if (version !== this.healthVersion || population === this.state.population) return;
+    this.state.population = population;
+    this.publish();
+  }
+  private async requestHealth(): Promise<{ serverId: string; population?: number }> {
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
     try {
       const response=await this.requestFetch(`${this.address.base}/health`,{signal:controller.signal,cache:'no-store',headers:{Accept:'application/json'}});
       const data:unknown=await response.json().catch(()=>null);
       if(!response.ok||!data||typeof data!=='object'||!('serverId' in data)||typeof data.serverId!=='string'||!data.serverId)throw new Error('無法確認海域紀錄服務，請確認伺服器已更新後重試。');
-      return data.serverId;
+      const count = 'players' in data ? data.players : undefined;
+      const population = typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+      return { serverId: data.serverId, population };
     } finally {clearTimeout(timeout);}
   }
   select(species: string): boolean {

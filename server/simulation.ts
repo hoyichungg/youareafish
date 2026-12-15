@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { CHALLENGES } from '../shared/challenges.ts';
 import { ADAPTATION_RULES, canChooseAdaptation, getAdaptation } from '../shared/adaptations.ts';
 import { createRunChallenges, recordChallengeMeal, advanceRunChallenges } from './run-challenges.ts';
@@ -20,6 +19,7 @@ import { SQUID_RULES, isTentacleSquid, getSquidTentacleRoots, getSquidTentaclePo
 import { NET_RULES, getNetRadiusAtDepth, getNetScale, isInsideNet } from '../shared/net.ts';
 import { SURFACE_HUNT_RULES, canHuntBirds, canCapsizeBoats, getBoatCrewPosition, getBoatCrewLaunchVelocity, intersectsBoatUnderside, getAirborneBiteHeading } from '../shared/surface-hunt.ts';
 import { OCEAN_MAX_DEPTH, NURSERY_BOUNDS, SPECIES, getSpecies, getZone, seafloorDepth, playerSeafloorLimit, type Species } from '../shared/ecology.ts';
+import { ambientSwim } from './ambient-swim.ts';
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 const SURFACE_DEPTH = 20;
@@ -201,10 +201,10 @@ export class OceanSimulation {
     throw new Error(`No valid habitat for ${species.id}`);
   }
 
-  private makeFood(preferred?: Species, at?: Vec): Food {
+  private makeFood(preferred?: Species, at?: Vec, initial?: { size: number; angle: number }): Food {
     const ordinary = SPECIES.filter(entry => !entry.predator && !entry.rarity);
     const species = preferred ?? ordinary[Math.floor(this.random() * ordinary.length)];
-    const size = species.sizeRange[0] + this.random() * (species.sizeRange[1] - species.sizeRange[0]);
+    const size = initial?.size ?? species.sizeRange[0] + this.random() * (species.sizeRange[1] - species.sizeRange[0]);
     const nurseryBuffer = size > 100 ? 700 : size >= STAGES[0].size || species.toxic || !species.edible ? 220 : 0;
     let position = at ?? this.habitatPosition(species, nurseryBuffer);
     if (species.schooling && !at) {
@@ -216,7 +216,7 @@ export class OceanSimulation {
       }
     }
     const maxHp = Math.max(6, Math.ceil(size * 0.6 * (species.healthMultiplier ?? 1)));
-    const food: Food = { id: `food-${++this.sequence}`, ...position, kind: species.kind, species: species.id, value: species.value, size, hp: maxHp, maxHp, angle: this.random() * Math.PI * 2, pitch: 0, behavior: { state: 'idle', remaining: 0, targetId: null } };
+    const food: Food = { id: `food-${++this.sequence}`, ...position, kind: species.kind, species: species.id, value: species.value, size, hp: maxHp, maxHp, angle: initial?.angle ?? this.random() * Math.PI * 2, pitch: 0, behavior: { state: 'idle', remaining: 0, targetId: null } };
     this.entityBirths.set(food.id, this.time);
     return food;
   }
@@ -414,6 +414,22 @@ export class OceanSimulation {
     }
   }
 
+  /** A small school crosses the opening view, beyond the four easy first meals. */
+  private nurserySchool(player: Player): void {
+    const count = 6;
+    if (this.players.size !== 1 || this.time !== 0 || this.populationCount + count > COMBAT_RULES.creatureBudget) return;
+    const species = getSpecies('anchovy')!;
+    if (this.foods.some(food => food.species === species.id && distance(food, player) < 550)) return;
+    for (let i = 0; i < count; i++) {
+      const x = player.x + 350 + (i % 2) * 58;
+      const y = player.y - 190 + i * 41;
+      const depth = depthOf(player) - 54 + Math.sin(i * 2.1) * 17;
+      // Juvenile sizes and a shared bearing keep the original weather/gear RNG sequence.
+      const member = this.makeFood(species, { x, y, depth }, { size: species.sizeRange[0] + i + 1, angle: Math.PI * 0.46 });
+      this.foods.push(member);
+    }
+  }
+
   private safeSpawn(): Vec {
     const bounds = NURSERY_BOUNDS;
     let best = { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2, depth: bounds.depth }, bestDistance = -Infinity;
@@ -451,13 +467,14 @@ export class OceanSimulation {
       poison: null, depthLimited: false, visitedZones: [...(previous?.visitedZones ?? [])], dietSpecies: [...(previous?.dietSpecies ?? [])], recentMeals: [], lastAttack: null,
     };
     player.depth = this.clampPlayerDepth(player, depthOf(player));
-    const runId = randomUUID();
+    const runId = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
     this.runs.set(id, { id: runId, sequence: 0 });
     player.challenges = createRunChallenges(runId);
     this.players.set(id, player);
     this.kaiju.sync(this.players, this.time);
     this.inputs.set(id, { x: 0, y: 0, dive: 0, boost: false, updated: this.time });
     this.localForage(player, 4);
+    this.nurserySchool(player);
     return player;
   }
 
@@ -474,6 +491,13 @@ export class OceanSimulation {
   }
 
   drainRewards(): ProgressReward[] { return this.rewards.splice(0); }
+
+  private awardBonus(player: Player, coins: number): void {
+    const run = this.runs.get(player.id);
+    if (!run) return;
+    player.runCoins = (player.runCoins ?? 0) + coins;
+    this.rewards.push({ playerId: player.id, runId: run.id, sequence: ++run.sequence, coins, xp: 0 });
+  }
 
   chooseAdaptation(id: string, requested: unknown, runId: unknown): boolean {
     const player = this.players.get(id), adaptation = getAdaptation(requested);
@@ -959,6 +983,20 @@ export class OceanSimulation {
     hazard.age ??= 0;
   }
 
+  /** Boats give new arrivals time to get their bearings, including on respawn. */
+  private netGrace(player: Player, hazard: Hazard): boolean {
+    return !!hazard.boatId && !!hazard.origin && player.survived < NET_RULES.spawnGrace;
+  }
+
+  private enclosedBy(hazard: Hazard): Set<string> {
+    const members = new Set<string>();
+    for (const player of this.players.values()) {
+      if (this.freeForNet(player) && player.invulnerable <= 0 && !this.netGrace(player, hazard)
+        && isInsideNet(hazard, player, player.size)) members.add(player.id);
+    }
+    return members;
+  }
+
   /** The open bottom is the only exit after the falling skirt starts to close. */
   private constrainClosingNets(player: Player, previous: Vec): void {
     for (const hazard of this.hazards) {
@@ -966,7 +1004,7 @@ export class OceanSimulation {
       if (hazard.kind !== 'net' || hazard.state !== 'active' || net?.phase !== 'closing') continue;
       const members = this.netEnclosures.get(hazard.id);
       if (!members) continue;
-      if (!this.freeForNet(player)) { members.delete(player.id); continue; }
+      if (!this.freeForNet(player) || this.netGrace(player, hazard)) { members.delete(player.id); continue; }
       const margin = player.size * NET_RULES.bodyMargin;
       const radial = Math.hypot(player.x - hazard.x, player.y - hazard.y);
       if (!members.has(player.id)) {
@@ -1004,11 +1042,11 @@ export class OceanSimulation {
       net.topDepth = net.bottomDepth - Math.min(NET_RULES.height, net.bottomDepth);
       if (net.bottomDepth >= net.targetDepth - 1e-8) {
         net.phase = 'closing'; net.age = 0;
-        this.netEnclosures.set(hazard.id, new Set([...this.players.values()].filter(player => this.freeForNet(player) && player.invulnerable <= 0 && isInsideNet(hazard, player, player.size)).map(player => player.id)));
+        this.netEnclosures.set(hazard.id, this.enclosedBy(hazard));
       }
     } else if (net.phase === 'closing') {
       // Explicit fixtures may start during closing; ownership still derives from actual positions.
-      if (!this.netEnclosures.has(hazard.id)) this.netEnclosures.set(hazard.id, new Set([...this.players.values()].filter(player => this.freeForNet(player) && player.invulnerable <= 0 && isInsideNet(hazard, player, player.size)).map(player => player.id)));
+      if (!this.netEnclosures.has(hazard.id)) this.netEnclosures.set(hazard.id, this.enclosedBy(hazard));
       net.mouthRadius = hazard.radius * Math.max(0, 1 - net.age / NET_RULES.closingSeconds);
       if (net.age >= NET_RULES.closingSeconds - 1e-8) {
         for (const id of this.netEnclosures.get(hazard.id) ?? []) {
@@ -1144,6 +1182,24 @@ export class OceanSimulation {
     }
   }
 
+  /** Estimate the swim once at launch. Turning, diving or changing speed
+   * during flight and sinking can leave the net completely empty. */
+  private leadNet(player: Player): Required<Vec> | undefined {
+    const depth = clamp(depthOf(player) + 42 + this.random() * 36, NET_RULES.minimumDepth, NET_RULES.maximumDepth);
+    const input = this.inputs.get(player.id);
+    const speed = (190 - player.stage * 8) * (getPlayableFish(player.species)?.speedMultiplier ?? 1);
+    const travel = speed * (NET_RULES.castSeconds + depth / NET_RULES.sinkSpeed);
+    const drift = input && this.time - input.updated <= .6 ? input : { x: 0, y: 0 };
+    const angle = this.random() * Math.PI * 2, miss = 40 + this.random() * 145;
+    const x = player.x + drift.x * travel + Math.cos(angle) * miss;
+    const y = player.y + drift.y * travel + Math.sin(angle) * miss;
+    const margin = NET_RULES.radius + 40;
+    if (x < margin || y < margin || x > WORLD.width - margin || y > WORLD.height - margin) return;
+    // The open skirt must leave room beneath it for a normal escape dive.
+    if (playerSeafloorLimit(x, y, player.size, Math.PI / 3) < depth + 30) return;
+    return { x, y, depth };
+  }
+
   private castWave(): void {
     const alive = [...this.players.values()].filter(player => player.alive);
     if (!alive.length) return;
@@ -1157,12 +1213,18 @@ export class OceanSimulation {
         y = clamp(near.y + Math.sin(angle) * radius, 120, WORLD.height - 120);
         if (Math.hypot(x - near.x, y - near.y) >= 250) break;
       }
-      const kind = this.random() < 0.3 ? 'net' : 'hook';
+      const shallow = this.freeForNet(near) && near.survived >= NET_RULES.spawnGrace
+        && near.invulnerable <= 0 && depthOf(near) <= NET_RULES.maximumDepth - 25;
+      const roll = this.random();
+      const kind = roll < (shallow ? NET_RULES.shallowNetChance : .3) ? 'net' : 'hook';
+      // A two-boat wave gets at most one predictive cast, never a double trap.
+      const lead = i === 0 && shallow && roll < NET_RULES.leadChance ? this.leadNet(near) : undefined;
+      if (lead) { x = lead.x; y = lead.y; }
       const launchAngle = this.random() * Math.PI * 2, launchDistance = 150 + this.random() * 250;
       const boat = this.castingBoat(kind, { x: x + Math.cos(launchAngle) * launchDistance, y: y + Math.sin(launchAngle) * launchDistance }, { x, y });
       if (!boat) continue;
       const hazard: Hazard = {
-        id: `cast-${++this.sequence}`, kind, x, y, depth: kind === 'hook' ? 130 + this.random() * 300 : NET_RULES.minimumDepth + this.random() * (NET_RULES.maximumDepth - NET_RULES.minimumDepth),
+        id: `cast-${++this.sequence}`, kind, x, y, depth: kind === 'hook' ? 130 + this.random() * 300 : lead?.depth ?? NET_RULES.minimumDepth + this.random() * (NET_RULES.maximumDepth - NET_RULES.minimumDepth),
         radius: kind === 'hook' ? 22 : NET_RULES.radius, phase: this.random() * Math.PI * 2,
         state: 'casting', age: 0, castDuration: kind === 'net' ? NET_RULES.castSeconds : 3.2 + this.random() * 1.4,
         activeDuration: kind === 'hook' ? 20 + this.random() * 15 : 12 + this.random() * 8,
@@ -1938,19 +2000,6 @@ export class OceanSimulation {
         else if (behavior.state === 'attacking' || (behavior.state === 'fleeing' && (food.kind === 'octopus' || species?.locomotion === 'jet' || isTentacleSquid(food.species)))) { behavior.state = 'recovering'; behavior.remaining = PREY_RULES.recoverySeconds; behavior.targetId = null; }
         else { behavior.state = 'idle'; behavior.targetId = null; }
       }
-      if (species?.schooling) {
-        const school = this.foods.filter(other => other !== food && other.species === food.species && distance(other, food) < 240);
-        if (school.length) {
-          const centerX = school.reduce((sum, other) => sum + other.x, 0) / school.length;
-          const centerY = school.reduce((sum, other) => sum + other.y, 0) / school.length;
-          const target = Math.hypot(centerX - food.x, centerY - food.y) > 60 ? Math.atan2(centerY - food.y, centerX - food.x) : Math.sin(this.time * 0.15) * 0.6 + species.minDepth * 0.01;
-          const turn = Math.atan2(Math.sin(target - (food.angle ?? 0)), Math.cos(target - (food.angle ?? 0)));
-          food.angle = (food.angle ?? 0) + clamp(turn, -dt * 1.2, dt * 1.2);
-        }
-      }
-      if (species?.migrates && this.speciesBand(species)[0] > seafloorDepth(food.x, food.y) - 8) {
-        food.angle = 0; speed = Math.max(speed, 28); // Return eastward to deeper water at dawn.
-      }
       let closest = 160, nearest: Player | undefined;
       for (const player of this.players.values()) {
         if (!player.alive || player.airborne || player.seagullStruggle || player.netCapture) continue;
@@ -1965,6 +2014,14 @@ export class OceanSimulation {
           if (food.kind === 'octopus' && (!food.species || food.species === 'reef-octopus')) {
             this.startOctopusEscape(food, nearest);
           } else { behavior.state = 'fleeing'; behavior.remaining = 0.4; behavior.targetId = nearest.id; }
+        }
+      }
+      let vertical = 0;
+      if (behavior.state === 'idle' && species && !species.benthic &&
+          (food.kind === 'fish' || food.kind === 'shrimp' || food.kind === 'ray' || food.kind === 'pufferfish')) {
+        ({ speed, vertical } = ambientSwim(food, species, this.foods, this.time, dt));
+        if (species.migrates && this.speciesBand(species)[0] > seafloorDepth(food.x, food.y) - 8) {
+          food.angle = 0; speed = Math.max(speed, 28); // Return eastward to deeper water at dawn.
         }
       }
       let target = this.resolveThreat(behavior.targetId, behavior.targetKind ?? 'player');
@@ -2005,7 +2062,7 @@ export class OceanSimulation {
           const band = this.speciesBand(species);
           const targetDepth = clamp((band[0] + band[1]) / 2, species.minDepth, maximum);
           food.depth = clamp(previous.depth + clamp(targetDepth - previous.depth, -dt * 24, dt * 24), species.minDepth, maximum);
-        } else food.depth = clamp(previous.depth, species.minDepth, maximum);
+        } else food.depth = clamp(previous.depth + vertical * dt, species.minDepth, maximum);
       }
       food.pitch = Math.atan2(previous.depth - depthOf(food), Math.hypot(food.x - previous.x, food.y - previous.y));
       if (behavior.state === 'attacking' && target && distance(food, target) < food.size + target.size + 5) {
@@ -2069,10 +2126,7 @@ export class OceanSimulation {
         if (player.boostExhausted && !input.boost && player.stamina >= 20) player.boostExhausted = false;
         player.boosting = moving && input.boost && !player.boostExhausted && player.stamina > 4;
         player.stamina = clamp(player.stamina + (player.boosting ? -25 : 20) * dt, 0, 100);
-        const speed = KAIJU_RULES.speed * (player.boosting ? KAIJU_RULES.boostMultiplier : 1);
-        player.x = clamp(player.x + input.x * speed * dt, player.size + 10, WORLD.width - player.size - 10);
-        player.y = clamp(player.y + input.y * speed * dt, player.size + 35, WORLD.height - player.size - 25);
-        player.depth = this.clampPlayerDepth(player, depthOf(player) + (input.dive ?? 0) * speed * dt);
+        this.kaiju.move(player, input, dt);
         this.kaiju.attack(player, input, this.time, this.players, (victim, reason) => this.kill(victim, reason));
         continue;
       }
@@ -2190,12 +2244,9 @@ export class OceanSimulation {
     // Settle after combat and hazards: a fish that died or was captured this tick
     // cannot finish its return journey. Rewards share the meal sequence for retries.
     for (const player of this.players.values()) {
-      const run = this.runs.get(player.id), challenges = player.challenges;
-      if (!run || !challenges) continue;
-      for (const id of advanceRunChallenges(challenges, player)) {
-        const coins = CHALLENGES.find(challenge => challenge.id === id)!.rewardCoins;
-        player.runCoins = (player.runCoins ?? 0) + coins;
-        this.rewards.push({ playerId: player.id, runId: run.id, sequence: ++run.sequence, coins, xp: 0 });
+      if (!player.challenges) continue;
+      for (const id of advanceRunChallenges(player.challenges, player)) {
+        this.awardBonus(player, CHALLENGES.find(challenge => challenge.id === id)!.rewardCoins);
       }
     }
     this.foodClock += dt;

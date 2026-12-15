@@ -6,6 +6,7 @@ import { metersToDepth, seafloorDepth } from '../shared/ecology.ts';
 import { bioluminescenceVisibility } from '../shared/bioluminescence.ts';
 import { WORLD,type Food,type InkCloud,type Player,type Predator,type RoomSnapshot } from '../shared/types.ts';
 import { BioluminescenceRenderer } from '../src/bioluminescence-renderer.ts';
+import { ReefLight, createReefParticles } from '../src/reef-light.ts';
 import { MarineSpeciesRenderer } from '../src/species-renderer.ts';
 
 // The production renderer imports its reticle stylesheet. CSS has no effect on
@@ -19,13 +20,14 @@ test('the actual environment wiring survives daylight, storms, a trench trip, re
   const scene=new THREE.Scene();scene.fog=new THREE.FogExp2('#000000',.001);
   const sky=new THREE.Group(),sun=new THREE.Mesh(new THREE.SphereGeometry(1),new THREE.MeshBasicMaterial());sun.name='sun-disk';sky.add(sun);
   const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(420*6),3));
-  const fish=new THREE.Group(),camera=new THREE.PerspectiveCamera(),beam=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());
+  const fish=new THREE.Group(),camera=new THREE.PerspectiveCamera();
+  const particles=createReefParticles(32,700),reef=new ReefLight(new THREE.Group(),particles,700),beam=reef.beams;
   const harness=Object.assign(Object.create(OceanRenderer.prototype),{
     scene,sky,camera,snapshot:null as RoomSnapshot|null,playerId:'viewer',weatherStrength:0,chaseHeading:0,
     hemisphere:new THREE.HemisphereLight(),sunLight:new THREE.DirectionalLight(),fillLight:new THREE.DirectionalLight(),
     viewLight:new THREE.PointLight(),forwardViewLight:new THREE.PointLight(),fishModels:new Map([['viewer',{group:fish}]]),
     lookAt:fish.position.clone(),surface:new THREE.Mesh(new THREE.PlaneGeometry(),shader()),
-    terrainTiles:[],plants:[],sunBeams:[beam],particles:new THREE.Points(new THREE.BufferGeometry(),shader()),
+    terrainTiles:[],plants:[],reef,particles,
     rain:new THREE.LineSegments(rainGeometry,new THREE.LineBasicMaterial()),
   }) as {
     snapshot:RoomSnapshot|null;weatherStrength:number;updateEnvironment(time:number,dt:number):void;
@@ -65,7 +67,8 @@ test('the actual environment wiring survives daylight, storms, a trench trip, re
   harness.snapshot=null;harness.updateEnvironment(++time,.05);
   assert.equal(harness.viewLight.intensity,0);assert.equal(harness.forwardViewLight.intensity,0,'disconnect cannot leave a trench light on the menu');
   assert.equal(harness.hemisphere.intensity,1.8);assert.equal(harness.sunLight.intensity,3.6);
-  for(const object of [sun,beam,harness.surface,harness.particles,harness.rain]){object.geometry.dispose();object.material.dispose();}
+  reef.dispose();
+  for(const object of [sun,harness.surface,harness.particles,harness.rain]){object.geometry.dispose();object.material.dispose();}
 });
 
 test('glow sight checks hide a real seamount ridge and use the complete three-dimensional ink path',()=>{

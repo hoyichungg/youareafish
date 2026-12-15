@@ -1,9 +1,12 @@
 import { seafloorDepth } from '../shared/ecology.ts';
+import { GIANT_SOLE_HEIGHT, giantFloorDepth, idleGiant } from '../shared/giant-locomotion.ts';
 import { WORLD, type Player, type Vec, type InputState } from '../shared/types.ts';
 import { KAIJU_RULES, MILITARY_ORDER, MILITARY_LABELS, atomicOrigin, emergencyLevel, isInsideAtomicBreath,
   type EmergencyState, type MilitaryKind, type MilitaryUnit, type MilitaryProjectile, type KaijuBlast } from '../shared/kaiju.ts';
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+const approach = (from: number, to: number, amount: number) => clamp(to, from - amount, from + amount);
+const SURFACE_DEPTH = 20;
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y, (a.depth ?? 0) - (b.depth ?? 0));
 const UNIT_RULES: Record<MilitaryKind, { hp: number; size: number; depth: number; speed: number; interval: number; damage: number; projectileSpeed: number; weapon: MilitaryProjectile['kind'] }> = {
   ship: { hp: 190, size: 65, depth: 0, speed: 90, interval: 3.8, damage: 32, projectileSpeed: 430, weapon: 'shell' },
@@ -35,13 +38,56 @@ export class KaijuEncounter {
 
   mutate(player: Player, time: number): boolean {
     if (!player.alive || player.kaiju) return false;
-    player.kaiju = { startedAt: time, kills: 0, atomicReadyAt: time, atomicUntil: 0 };
+    player.kaiju = { startedAt: time, kills: 0, atomicReadyAt: time, atomicUntil: 0, locomotion: idleGiant() };
     player.size = KAIJU_RULES.size; player.hp = KAIJU_RULES.maxHp;
     player.stamina = 100; player.invulnerable = 3; player.poison = null;
-    player.depth = 40; player.pitch = 0; player.boosting = false; player.boostExhausted = false;
+    const standingDepth = giantFloorDepth(player) - GIANT_SOLE_HEIGHT;
+    player.depth = clamp(player.depth ?? 40, SURFACE_DEPTH, Math.min(KAIJU_RULES.maximumDepth, standingDepth));
+    player.pitch = 0; player.boosting = false; player.boostExhausted = false;
     player.fishing = null; player.netCapture = null; player.airborne = null; player.seagullStruggle = null;
     this.blast(player, time, 220, 'impact');
     return true;
+  }
+
+  move(player: Player, input: InputState, dt: number): void {
+    if (!player.kaiju || dt <= 0) return;
+    const previous = player.kaiju.locomotion ?? idleGiant();
+    const travel = KAIJU_RULES.speed * (player.boosting ? KAIJU_RULES.boostMultiplier : 1) * dt;
+    const { x, y, depth = 40, angle, size } = player;
+    player.x = clamp(x + input.x * travel, size + 10, WORLD.width - size - 10);
+    player.y = clamp(y + input.y * travel, size + 35, WORLD.height - size - 25);
+
+    // The head can break the surface in these shallows. Use a wider exit band
+    // so small seabed ripples do not repeatedly interrupt a walking stride.
+    const floor = giantFloorDepth(player), standingDepth = floor - GIANT_SOLE_HEIGHT;
+    const dive = input.dive ?? 0;
+    const wading = floor <= size * (previous.mode === 'grounded' ? 3.29 : 3.15) && dive >= -.12;
+    let limit = Math.min(KAIJU_RULES.maximumDepth, standingDepth);
+    if (!wading && (dive > 0 || previous.lift < 0)) {
+      const reach = 1.8 * size;
+      const ahead = seafloorDepth(player.x + Math.cos(angle) * reach, player.y + Math.sin(angle) * reach);
+      limit = Math.min(limit, ahead - 1.2 * size);
+    }
+    const request = depth + dive * travel;
+    player.depthLimited = dive > 0 && request > limit + .001;
+    // Settle onto the bed gradually. Leaving the shelf never drags a swimmer
+    // down with it, and surfacing input can lift both feet clear of the bed.
+    player.depth = approach(depth, wading ? standingDepth : clamp(request, SURFACE_DEPTH, limit), travel);
+
+    // Use measured displacement so blocked controls and automatic settling
+    // cannot drive a walking cycle or tilt a motionless swimmer.
+    const dx = (player.x - x) / travel, dy = (player.y - y) / travel;
+    const lift = wading || !dive ? 0 : clamp((depth - player.depth) / travel, Math.min(0, -dive), Math.max(0, -dive));
+    const speed = Math.min(1, Math.hypot(dx, dy, lift));
+    const swimming = !wading && speed > .04;
+    const swim = approach(previous.swim, swimming ? 1 : 0, dt * 2);
+    const grounded = wading && swim === 0 && player.depth === standingDepth;
+    player.kaiju.locomotion = {
+      mode: grounded ? 'grounded' : swimming ? 'swimming' : 'treading',
+      swim, speed: approach(previous.speed, speed, dt * 5),
+      stride: approach(previous.stride, clamp(dx * Math.cos(angle) + dy * Math.sin(angle), -1, 1), dt * 5),
+      lift: approach(previous.lift, lift, dt * 4),
+    };
   }
 
   private blast(position: Vec, time: number, radius: number, kind: KaijuBlast['kind']): void {

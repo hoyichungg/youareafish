@@ -4,7 +4,7 @@ import { getSquidTentaclePose, getSquidTentacleRoots, getSquidTentacleRadius, is
 import { WORLD, type Food, type Vec } from '../shared/types';
 
 type TentaclePose={root:Vec;tip:Vec;radius:number;curl:number;side:number;striking:boolean};
-type DisplayPose={position:THREE.Vector3;angle:number};
+type DisplayPose={position:THREE.Vector3;angle:number;pitch?:number;phase?:number;matrix?:THREE.Matrix4};
 const world=(point:Vec)=>new THREE.Vector3(point.x-WORLD.width/2,700-(point.depth??260),point.y-WORLD.height/2);
 const blend=(a:Vec,b:Vec,t:number):Vec=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,depth:(a.depth??260)+((b.depth??260)-(a.depth??260))*t});
 const smooth=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
@@ -64,13 +64,13 @@ export class SquidTentacleRenderer {
       const display=displayPoses.get(food.id);
       if(!display||food.kind!=='squid'||!isTentacleSquid(food.species))continue;
       const active=!!food.tentacleAttack&&food.tentacleAttack.phase!=='cooldown';
-      const visualFood=active?food:{...food,x:display.position.x+WORLD.width/2,y:display.position.z+WORLD.height/2,depth:700-display.position.y-Math.sin(time*2.5)*.8,angle:-display.angle};
+      const visualFood=active?food:{...food,x:display.position.x+WORLD.width/2,y:display.position.z+WORLD.height/2,depth:700-(display.matrix?.elements[13]??display.position.y),angle:-display.angle,pitch:display.pitch??food.pitch};
       const poses=tentacleRenderPose(visualFood,snapshotOffset);if(!poses)continue;
       alive.add(food.id);let model=this.models.get(food.id);
       if(!model) {model=this.create(food);this.models.set(food.id,model);this.parent.add(model.group);}
       const targeting=food.tentacleAttack?.phase==='aiming';
       model.clubMaterial.emissive.set(targeting?'#713c29':'#000000');model.clubMaterial.emissiveIntensity=targeting?.28:0;
-      for(let i=0;i<2;i++)this.updateArm(model.arms[i],poses[i],food.size,time);
+      for(let i=0;i<2;i++)this.updateArm(model.arms[i],poses[i],food.size,display.phase??time);
     }
     for(const[id,model]of this.models)if(!alive.has(id)){this.remove(model);this.models.delete(id);}
   }
@@ -97,6 +97,10 @@ export class SquidTentacleRenderer {
     const bow=Math.max(size*.22,distance*.2)*pose.curl;
     const c1=root.clone().lerp(tip,.3).addScaledVector(side,pose.side*bow).add(new THREE.Vector3(0,-bow*.6,0));
     const c2=root.clone().lerp(tip,.73).addScaledVector(side,pose.side*bow).add(new THREE.Vector3(0,-bow*.8,0));
+    // A travelling curve through the relaxed shaft keeps both endpoints fixed.
+    const flex = pose.striking ? 0 : .14 * Math.min(distance, size);
+    c1.y += flex * Math.sin(time + pose.side);
+    c2.y += flex * Math.sin(time + pose.side - 1.3);
     const path=new THREE.CubicBezierCurve3(root,c1,c2,tip),positions=arm.shaft.geometry.getAttribute('position') as THREE.BufferAttribute;
     for(let row=0;row<=SEGMENTS;row++) {
       const t=row/SEGMENTS;path.getPoint(t,this.center);path.getTangent(t,this.tangent);

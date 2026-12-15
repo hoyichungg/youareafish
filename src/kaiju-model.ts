@@ -1,16 +1,22 @@
 import * as THREE from 'three';
+import { seafloorDepth } from '../shared/ecology';
+import { WORLD } from '../shared/types';
+import { KAIJU_RULES } from '../shared/kaiju';
+import type { GiantPose } from '../shared/giant-locomotion';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export type KaijuAnimationRig = {
   head: THREE.Group; jaw: THREE.Group; arms: THREE.Group[]; legs: THREE.Group[];
   plates: THREE.MeshStandardMaterial; tailSegments: THREE.Group[];
+  posePlates: () => void; soles: THREE.Vector3[][];
+  phase: number; stride: number; contact?: number;
 };
 export type KaijuModel = {
   group: THREE.Group; tail: THREE.Group; fins: THREE.Group[]; angle: number;
   body: THREE.Mesh; mouth: THREE.Mesh; kaijuRig: KaijuAnimationRig;
 };
 
-/** A bipedal reptile, facing +X. At size 110 its mouth matches the server's breath origin. */
+/** Body forward is +X. The mouth and head pivots are shared with the locomotion transform. */
 export function createKaijuModel(): KaijuModel {
   const group = new THREE.Group(); group.name = 'kaiju-godzilla';
   const skin = new THREE.MeshStandardMaterial({ color: '#253a3c', roughness: .86, metalness: .08 });
@@ -85,6 +91,7 @@ export function createKaijuModel(): KaijuModel {
     addPlate(x, y, 0, .53 + Math.sin(index / 6 * Math.PI) * .24, .28, Math.PI / 2 + .15);
     for (const side of [-1, 1]) addPlate(x + .1, y -.06, side * .31, .27 + Math.sin(index / 6 * Math.PI) * .15, .22, Math.PI / 2 + .25);
   }
+  const tailOffset = shards.reduce((sum, shard) => sum + shard.getAttribute('position').count, 0);
   for (let index = 0; index < 6; index++) addPlate(-.9 - index * .42, -.28 + index * .02, 0, .35 - index * .045, .25);
   const plateGeometry = mergeGeometries(shards)!; shards.forEach(geometry => geometry.dispose());
   const spine = new THREE.Mesh(plateGeometry, plates); spine.name = 'atomic-dorsal-plates'; group.add(spine);
@@ -113,18 +120,114 @@ export function createKaijuModel(): KaijuModel {
   });
   const retained = new Set<THREE.BufferGeometry>(); group.traverse(node => { if (node instanceof THREE.Mesh) retained.add(node.geometry); });
   replaced.forEach(geometry => { if (!retained.has(geometry)) geometry.dispose(); });
-  return { group, tail, fins: arms, angle: 0, mouth, body, kaijuRig: { head, jaw, arms, legs, plates, tailSegments } };
+  const posePlates = bindTailPlates(plateGeometry, tailOffset, tail, tailSegments);
+  const soles = legs.map(leg => {
+    const points: THREE.Vector3[] = [];
+    for (const child of leg.children) {
+      if (!(child instanceof THREE.Mesh)) continue;
+      child.updateMatrix();
+      const positions = child.geometry.getAttribute('position');
+      for (let i = 0; i < positions.count; i++) {
+        const p = new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(child.matrix);
+        if (p.y < -.85) points.push(p);
+      }
+    }
+    return points;
+  });
+  return { group, tail, fins: arms, angle: 0, mouth, body,
+    kaijuRig: { head, jaw, arms, legs, plates, tailSegments, posePlates, soles, phase: 0, stride: 0 } };
 }
 
-export function animateKaiju(rig: KaijuAnimationRig, time: number, pitch: number, moving: boolean, attacking: number, atomic: boolean): void {
-  rig.head.rotation.z = THREE.MathUtils.clamp(pitch, -.8, .8) * .5;
+// The six tail plates share one mesh with the back plates. Animate only those
+// vertex ranges from the bind pose so the tail can trail horizontally in water.
+function bindTailPlates(geometry: THREE.BufferGeometry, start: number, tail: THREE.Group, joints: THREE.Group[]) {
+  const positions = geometry.getAttribute('position') as THREE.BufferAttribute;
+  const normals = geometry.getAttribute('normal') as THREE.BufferAttribute;
+  const rest = positions.array.slice(start * 3), directions = normals.array.slice(start * 3);
+  const each = (positions.count - start) / (joints.length - 1);
+  const pivot = tail.position.clone();
+  const inverseBind = joints.map(joint => {
+    pivot.add(joint.position);
+    return new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z);
+  });
+  const chain = new THREE.Matrix4(), transform = new THREE.Matrix4(), scratch = new THREE.Vector3();
+  return () => {
+    tail.updateMatrix();
+    chain.copy(tail.matrix);
+    for (let i = 0; i < joints.length; i++) {
+      joints[i].updateMatrix();
+      chain.multiply(joints[i].matrix);
+      if (!i) continue;
+      transform.multiplyMatrices(chain, inverseBind[i]);
+      for (let j = (i - 1) * each; j < i * each; j++) {
+        scratch.fromArray(rest, j * 3).applyMatrix4(transform);
+        positions.setXYZ(start + j, scratch.x, scratch.y, scratch.z);
+        scratch.fromArray(directions, j * 3).transformDirection(transform);
+        normals.setXYZ(start + j, scratch.x, scratch.y, scratch.z);
+      }
+    }
+    positions.needsUpdate = normals.needsUpdate = true;
+    geometry.computeBoundingSphere();
+  };
+}
+
+// Use the lowest transformed sole sample above its own patch of terrain. A
+// single center depth would leave one foot buried and the other hovering.
+function soleCorrection(root: THREE.Object3D, leg: THREE.Group, samples: THREE.Vector3[]) {
+  root.updateMatrix();
+  leg.updateMatrix();
+  const transform = new THREE.Matrix4().multiplyMatrices(root.matrix, leg.matrix);
+  const p = new THREE.Vector3();
+  let gap = Infinity;
+  for (const local of samples) {
+    p.copy(local).applyMatrix4(transform);
+    const seabed = seafloorDepth(p.x + WORLD.width / 2, p.z + WORLD.height / 2);
+    gap = Math.min(gap, p.y - (700 - seabed));
+  }
+  return THREE.MathUtils.clamp(-gap / root.scale.y, -.32, .32);
+}
+
+export function animateKaiju(rig: KaijuAnimationRig, time: number, pitch: number, moving: boolean,
+  attacking: number, atomic: boolean, pose?: GiantPose, dt = 0): void {
+  const root = rig.head.parent!, tail = rig.tailSegments[0].parent!;
+  const swim = pose?.swim ?? 0;
+  const speed = pose?.speed ?? Number(moving);
+  const planted = pose?.mode === 'grounded';
+  const direction = (pose?.stride ?? 1) < -.04 ? -1 : 1;
+  const delta = THREE.MathUtils.clamp(dt, 0, .1);
+  const targetStride = planted ? THREE.MathUtils.smoothstep(speed, .015, .31) : 0;
+  rig.stride = THREE.MathUtils.damp(rig.stride, targetStride, 14, delta);
+  rig.contact = THREE.MathUtils.damp(rig.contact ?? Number(planted), Number(planted), 15, delta);
+  // Integrate travel, not wall time. A giant held against an obstacle stops stepping.
+  if (planted) rig.phase += delta * direction * speed * KAIJU_RULES.speed / (KAIJU_RULES.size * 1.16);
+  const tread = pose ? (1 - rig.contact) * (1 - swim) : 0;
+  rig.head.rotation.z = pose?.headPitch ?? THREE.MathUtils.clamp(pitch, -.8, .8) * .5;
   rig.jaw.rotation.z = -(atomic ? .42 : attacking * .34);
   rig.plates.emissiveIntensity = atomic ? 3.4 + Math.sin(time * 34) * .65 : .65 + Math.sin(time * 2) * .15;
   rig.plates.color.set(atomic ? '#b9f7ff' : '#60d8e6');
-  for (let index = 0; index < rig.arms.length; index++) {
-    rig.arms[index].rotation.z = Math.sin(time * 2.5 + index * Math.PI) * (moving ? .14 : .035) + attacking * .78;
-    rig.arms[index].rotation.y = (index ? -1 : 1) * attacking * .32;
-    rig.legs[index].rotation.z = Math.sin(time * 3.2 + index * Math.PI) * (moving ? .22 : .025);
+  for (let i = 0; i < rig.arms.length; i++) {
+    const side = i ? 1 : -1;
+    const phase = THREE.MathUtils.euclideanModulo(rig.phase + i * .5, 1);
+    const sweep = (1 - 4 * Math.min(phase, 1 - phase)) * rig.stride;
+    const lift = phase > .5 ? Math.sin(phase * Math.PI * 2) ** 2 * .126 * rig.stride : 0;
+    const stroke = Math.sin(time * 3.35 + i * Math.PI) * swim * speed;
+    const scull = Math.sin(time * 1.61 + side * 1.12) * tread;
+    const arm = rig.arms[i], leg = rig.legs[i];
+    arm.rotation.z = -.23*sweep - .94*swim + stroke*.24 - .1*scull + Math.sin(time*1.7)*.035 + attacking*.85;
+    arm.rotation.y = -side * (.34*swim + .27*attacking + .19*tread + .09*scull);
+    leg.rotation.z = .135 * sweep - .44 * swim + stroke * .093 + .18*tread + .068*scull;
+    leg.position.x = -.15 + .162 * sweep;
+    leg.position.y = -.57 + .045*tread;
+    if (rig.contact > .001 || planted) {
+      const correction = soleCorrection(root, leg, rig.soles[i]);
+      const offset = correction * (correction > 0 ? 1 : rig.contact) + lift;
+      leg.position.x += Math.sin(root.rotation.z) * offset;
+      leg.position.y += Math.cos(root.rotation.z) * offset;
+    }
   }
-  for (let index = 0; index < rig.tailSegments.length; index++) rig.tailSegments[index].rotation.y = Math.sin(time * 2.1 - index * .5) * .075;
+  tail.rotation.z = -root.rotation.z + .086 * swim;
+  for (let i = 0; i < rig.tailSegments.length; i++) {
+    rig.tailSegments[i].rotation.y = Math.sin(time * 2.1 - i * .57) * (.038 + swim * (.046 + speed * .067));
+  }
+  rig.posePlates();
 }

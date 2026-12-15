@@ -1,18 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { KAIJU_RULES, MILITARY_ORDER, atomicOrigin } from '../shared/kaiju.ts';
+import { KAIJU_RULES, MILITARY_ORDER } from '../shared/kaiju.ts';
+import { giantMouth } from '../shared/giant-locomotion.ts';
 import { createKaijuModel, animateKaiju } from '../src/kaiju-model.ts';
 import { createMilitaryModel } from '../src/military-models.ts';
 
-test('kaiju silhouette stays upright and its mouth meets authoritative atomic origin', () => {
+test('kaiju silhouette stays upright and its mouth meets the visual flare', () => {
   const model = createKaijuModel(); model.group.scale.setScalar(KAIJU_RULES.size);
-  const origin = atomicOrigin({ x: 0, y: 0, depth: 0, angle: 0 });
-  const serverMouth = new THREE.Vector3(origin.x, -origin.depth!, origin.y);
+  const origin = giantMouth({ x: 0, y: 0, depth: 0, angle: 0 });
+  const flare = new THREE.Vector3(origin.x, -origin.depth!, origin.y);
   for (const pitch of [-Math.PI / 3, 0, Math.PI / 3]) {
     animateKaiju(model.kaijuRig, 2, pitch, true, .6, true); model.group.updateMatrixWorld(true);
     const mouth = model.mouth.getWorldPosition(new THREE.Vector3());
-    assert.ok(mouth.distanceTo(serverMouth) < 45, 'mouth remains inside atomic muzzle flare');
+    assert.ok(mouth.distanceTo(flare) < 45, 'mouth remains inside atomic muzzle flare');
     assert.equal(model.group.rotation.z, 0, 'aim only moves the head, not the upright body');
   }
   const bounds = new THREE.Box3().setFromObject(model.group), size = bounds.getSize(new THREE.Vector3());

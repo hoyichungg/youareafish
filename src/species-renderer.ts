@@ -11,10 +11,11 @@ import { CreatureMotionTracker,creatureHitStrength } from './creature-motion';
 import { creatureAttackPhase, predatorJawOpening } from './npc-attack-cues';
 import { WhaleSharkRenderer } from './whale-shark-renderer';
 
-type Motion = LargeSpeciesMotion | 'bell' | 'arms' | 'left-fin' | 'right-fin' | 'crab-leg' | 'claw-left' | 'claw-right' | 'octopus-arm';
+type Motion = LargeSpeciesMotion | 'bell' | 'arms' | 'left-fin' | 'right-fin' | 'crab-leg' | 'claw-left' | 'claw-right' | 'octopus-arm' | 'shrimp-tail';
 type Part = { mesh: THREE.InstancedMesh; motion?: Motion; phase?: number; pivot?: THREE.Vector3 };
 type Batch = { species: Species; parts: Part[]; count: number; groundClearance: number };
 const CAPACITY = 256;
+const origin = new THREE.Vector3();
 const fallback = { fish: 'anchovy', shrimp: 'prawn', starfish: 'bat-star', pufferfish: 'pufferfish', jellyfish: 'moon-jelly', squid: 'glass-squid', crab: 'rock-crab', octopus: 'reef-octopus', whale:'blue-whale', ray:'stingray', turtle:'green-turtle', urchin:'sea-urchin', cucumber:'sea-pig', meat: '__meat' } as const;
 /** Source species describes nutrition; a defeated creature always renders as a meat chunk. */
 export const foodRenderKey = (food: Food): string => food.kind === 'meat' ? '__meat' : getSpecies(food.species)?.id ?? fallback[food.kind];
@@ -42,9 +43,11 @@ export class MarineSpeciesRenderer {
   private readonly batches = new Map<string, Batch>();
   private readonly materials = new Map<string, THREE.MeshStandardMaterial>();
   private readonly transform = new THREE.Object3D();
+  private readonly hinge = new THREE.Matrix4();
+  private readonly offset = new THREE.Vector3();
   private readonly warningRings: THREE.InstancedMesh;
   private readonly meatParts: THREE.InstancedMesh[];
-  private readonly poses = new Map<string, { position: THREE.Vector3; angle: number; matrix?: THREE.Matrix4; arms?: THREE.Matrix4 }>();
+  private readonly poses = new Map<string, { position: THREE.Vector3; angle: number; pitch: number; bank: number; phase?: number; matrix?: THREE.Matrix4; arms?: THREE.Matrix4 }>();
   private readonly tentacles: SquidTentacleRenderer;
   private readonly motion = new CreatureMotionTracker();
   private readonly whaleSharks: WhaleSharkRenderer;
@@ -72,6 +75,13 @@ export class MarineSpeciesRenderer {
 
   dispose():void {this.tentacles.dispose();this.whaleSharks.dispose();}
 
+  // T(pivot) R T(-pivot) has translation pivot - R * pivot. Reuse scratch
+  // space instead of allocating four matrices per animated fin per frame.
+  private rotatePart(rotation: THREE.Matrix4, pivot = origin): void {
+    this.offset.copy(pivot).applyMatrix4(rotation).negate().add(pivot);
+    this.transform.matrix.multiply(rotation.setPosition(this.offset));
+  }
+
   update(foods: Food[], time: number, dt: number, camera?: THREE.Vector3, snapshotOffset=0,snapshotTime=time-snapshotOffset): void {
     for (const batch of this.batches.values()) batch.count = 0;
     let warningCount = 0, meatCount = 0;
@@ -90,7 +100,7 @@ export class MarineSpeciesRenderer {
         ids.add(food.id);
         const position = new THREE.Vector3(food.x-WORLD.width/2,700-(food.depth??260),food.y-WORLD.height/2);
         let pose = this.poses.get(food.id);
-        if (!pose) { pose = { position, angle: -(food.angle??0) }; this.poses.set(food.id,pose); }
+        if (!pose) { pose = { position, angle: -(food.angle??0), pitch: 0, bank: 0 }; this.poses.set(food.id,pose); }
         else {
           if (pose.position.distanceTo(position)>250) pose.position.copy(position); else pose.position.lerp(position,smoothing);
           pose.angle += Math.atan2(Math.sin(-(food.angle??0)-pose.angle),Math.cos(-(food.angle??0)-pose.angle))*smoothing;
@@ -107,20 +117,47 @@ export class MarineSpeciesRenderer {
       const tentacle= isTentacleSquid(food.species)?food.tentacleAttack:undefined;
       const attackActive=!!tentacle&&tentacle.phase!=='cooldown';
       const position = new THREE.Vector3(food.x - WORLD.width / 2, species?.benthic ? 700 - seafloorDepth(food.x, food.y) + food.size * batch.groundClearance : 700 - (food.depth ?? 260), food.y - WORLD.height / 2);
-      if (!pose) { pose = { position, angle: -(food.angle ?? 0) }; this.poses.set(food.id, pose); }
-      else if(attackActive){pose.position.copy(position);pose.angle=-(food.angle??0);}
-      else { if (pose.position.distanceTo(position) > 250) pose.position.copy(position); else pose.position.lerp(position, smoothing); pose.angle += Math.atan2(Math.sin(-(food.angle ?? 0) - pose.angle), Math.cos(-(food.angle ?? 0) - pose.angle)) * smoothing; }
+      const yaw = -(food.angle ?? 0), pitch = food.pitch ?? 0;
+      if (!pose || attackActive || pose.position.distanceToSquared(position) > 250 ** 2) {
+        pose = { position, angle: yaw, pitch, bank: 0 };
+        this.poses.set(food.id, pose);
+      } else {
+        pose.position.lerp(position, smoothing);
+        const turn = Math.atan2(Math.sin(yaw - pose.angle), Math.cos(yaw - pose.angle));
+        pose.bank += (THREE.MathUtils.clamp(-turn * .65, -.21, .21) - pose.bank) * (1 - Math.exp(-dt * 6));
+        pose.angle += turn * smoothing;
+        pose.pitch += (pitch - pose.pitch) * smoothing;
+      }
       const index = batch.count++, state = food.behavior?.state ?? 'idle', busy = state === 'fleeing' || state === 'attacking';
       const attackPhase=creatureAttackPhase(food);
       const propulsion=this.motion.update(food,snapshotTime,dt),phase=propulsion.phase,effort=propulsion.effort;
+      pose.phase = phase;
+      const {kind, id, benthic} = batch.species;
+      const swim = !benthic && (kind === 'fish' || kind === 'pufferfish') && id !== 'ocean-sunfish';
+      const stroke = Math.sin(phase), pulse = Math.sin(phase * .56), drive = Math.sqrt(effort);
+      const bob = benthic || attackActive ? 0 : pulse * Math.min(4, food.size * (kind === 'jellyfish' ? .16 : .085));
+      // The body leads the caudal fin. Keep every marking, jaw and eye on the
+      // same frame and let a turn lean into the new heading, then settle.
+      const bodyYaw = pose.angle + (swim ? Math.sin(phase + 1.15) * (.042 + .065 * drive) : 0);
+      const roll = swim ? pose.bank + stroke * .038 : 0;
+      const bodyPitch = pose.pitch + (swim ? pulse * (id === 'seahorse' ? .13 : .036) : kind === 'shrimp' && !benthic ? stroke * .09 : 0);
       const tint=new THREE.Color(attackPhase==='warning'?'#ffe6c2':attackPhase==='striking'?'#ffb3a1':'#ffffff').lerp(new THREE.Color('#f68f83'),creatureHitStrength(food.lastHitAt,snapshotTime+snapshotOffset));
       for (const part of batch.parts) {
         this.transform.position.copy(pose.position);
-        if (!species!.benthic&&!attackActive) this.transform.position.y += Math.sin(time*2.5) * .8;
-        this.transform.rotation.set(0, pose.angle, food.pitch??0, 'YXZ');
+        this.transform.position.y += bob;
+        this.transform.rotation.set(roll, bodyYaw, bodyPitch, 'YZX');
         this.transform.scale.setScalar(food.size);
-        if (part.motion === 'bell') this.transform.scale.multiply(new THREE.Vector3(1 + Math.sin(phase) * .09, 1 - Math.sin(phase) * .13, 1 + Math.sin(phase) * .09));
-        if (part.motion === 'arms') this.transform.rotation.z += Math.sin(phase) * .065;
+        const mantle = kind === 'squid' && id !== 'chambered-nautilus' && part === batch.parts[0];
+        if (mantle && !attackActive) {
+          this.transform.scale.y *= 1 + stroke * .065;
+          this.transform.scale.z *= 1 + stroke * .065;
+        }
+        if (part.motion === 'bell' || (kind === 'jellyfish' && part === batch.parts[0])) {
+          this.transform.scale.x *= 1 + stroke * .105;
+          this.transform.scale.y *= 1 - stroke * .15;
+          this.transform.scale.z *= 1 + stroke * .105;
+        }
+        if (part.motion === 'arms') this.transform.rotation.z += Math.sin(phase - .65) * .105;
         if(attackActive&&(part.motion==='arms'||part.motion==='squid-arms')) {
           const collected=tentacle!.phase==='aiming'?Math.min(1,(tentacle!.elapsed+snapshotOffset)/SQUID_RULES.aimingSeconds):tentacle!.phase==='retracting'?Math.max(0,1-(tentacle!.elapsed+snapshotOffset)/SQUID_RULES.retractingSeconds):1;
           this.transform.scale.y*=1-collected*.35;this.transform.scale.z*=1-collected*.35;
@@ -128,35 +165,57 @@ export class MarineSpeciesRenderer {
         if (part.motion === 'left-fin') this.transform.rotation.x = Math.sin(phase * 1.7) * .28;
         if (part.motion === 'right-fin') this.transform.rotation.x = -Math.sin(phase * 1.7) * .28;
         if (part.motion === 'crab-leg') this.transform.rotation.y += Math.sin(phase * 1.8 + (part.phase ?? 0)) * (busy ? .12 : .055);
-        if (part.motion === 'octopus-arm') { this.transform.rotation.y += Math.sin(phase + (part.phase ?? 0)) * .08; if(busy) this.transform.scale.multiply(new THREE.Vector3(.78,1,.78)); }
+        if (part.motion === 'octopus-arm') {
+          const wave = phase + (part.phase ?? 0);
+          this.transform.rotation.y += Math.sin(wave) * .15;
+          const spread = (busy ? .78 : 1) + .065 * Math.cos(wave);
+          this.transform.scale.x *= spread;
+          this.transform.scale.z *= spread;
+        }
         this.transform.updateMatrix();
-        if(part.motion && ['whale-tail','whale-left-flipper','whale-right-flipper','squid-arms','squid-tentacle','ray-left','ray-right','swim-tail','jelly-streamer','dumbo-ear','sunfish-dorsal','sunfish-anal'].includes(part.motion)) {
-          const pivot=part.pivot??new THREE.Vector3(),motion=part.motion;
-          const sunfish=motion.startsWith('sunfish');
-          const frequency=motion==='whale-tail'?.74:motion.startsWith('whale')?.5:motion==='jelly-streamer'?.8:1;
-          const amplitude=motion==='whale-tail'?.17+effort*.12:motion.startsWith('whale')?.13+effort*.08:motion.startsWith('ray')?.22+effort*.1:motion==='dumbo-ear'?.35:sunfish?.18+effort*.12:motion==='swim-tail'?.075+effort*.2:.075;
-          const angle=Math.sin(phase*frequency+(part.phase??0))*amplitude;
-          // Sunfish propel themselves with their dorsal and anal fins in phase, not their clavus.
-          const rotate=motion.startsWith('ray')||motion.includes('flipper')||motion==='dumbo-ear'||sunfish?new THREE.Matrix4().makeRotationX(angle*(motion==='ray-left'||motion==='whale-left-flipper'||motion==='sunfish-anal'?-1:1)):motion==='swim-tail'?new THREE.Matrix4().makeRotationY(angle):new THREE.Matrix4().makeRotationZ(angle);
-          this.transform.matrix.multiply(new THREE.Matrix4().makeTranslation(pivot.x,pivot.y,pivot.z).multiply(rotate).multiply(new THREE.Matrix4().makeTranslation(-pivot.x,-pivot.y,-pivot.z)));
-        }
-        if(part.motion === 'claw-left' || part.motion === 'claw-right') {
-          const side = part.motion === 'claw-left' ? -1 : 1, pivot = part.pivot!;
-          const opening = state === 'warning' ? .5 : state === 'attacking' ? .03 : .16 + Math.sin(phase)*.035;
-          const local = new THREE.Matrix4().makeTranslation(pivot.x,pivot.y,pivot.z).multiply(new THREE.Matrix4().makeRotationY(side*opening)).multiply(new THREE.Matrix4().makeTranslation(-pivot.x,-pivot.y,-pivot.z));
-          this.transform.matrix.multiply(local);
-        }
-        if(part.motion === 'predator-jaw') {
-          const pivot=part.pivot!;
-          this.transform.matrix.multiply(new THREE.Matrix4().makeTranslation(pivot.x,pivot.y,pivot.z)
-            .multiply(new THREE.Matrix4().makeRotationZ(-predatorJawOpening(food,snapshotOffset)))
-            .multiply(new THREE.Matrix4().makeTranslation(-pivot.x,-pivot.y,-pivot.z)));
-        }
-        if(part.motion === 'walking-leg') {
-          const pivot=part.pivot!;
-          this.transform.matrix.multiply(new THREE.Matrix4().makeTranslation(pivot.x,pivot.y,pivot.z)
-            .multiply(new THREE.Matrix4().makeRotationY(Math.sin(phase+(part.phase??0))*(.025+effort*.11)))
-            .multiply(new THREE.Matrix4().makeTranslation(-pivot.x,-pivot.y,-pivot.z)));
+        const {motion, pivot, phase: lag = 0} = part;
+        switch (motion) {
+          case 'swim-tail': {
+            const longTail = (pivot?.x ?? 0) >= 0;
+            const sweep = longTail ? .105 + .16 * drive : .24 + .32 * drive;
+            this.rotatePart(this.hinge.makeRotationY(stroke * sweep + pose.bank * .35), pivot);
+            break;
+          }
+          case 'shrimp-tail':
+            this.rotatePart(this.hinge.makeRotationZ(stroke * (.18 + drive * .26)), pivot);
+            break;
+          case 'whale-tail':
+            this.rotatePart(this.hinge.makeRotationZ(Math.sin(phase * .74) * (.21 + effort * .15)), pivot);
+            break;
+          case 'whale-left-flipper': case 'whale-right-flipper':
+            this.rotatePart(this.hinge.makeRotationX(Math.sin(phase * .5) * (.13 + effort * .08) * (motion === 'whale-left-flipper' ? -1 : 1)), pivot);
+            break;
+          case 'ray-left': case 'ray-right':
+            this.rotatePart(this.hinge.makeRotationX(stroke * (benthic ? .21 : .33 + effort * .12) * (motion === 'ray-left' ? -1 : 1)), pivot);
+            break;
+          case 'dumbo-ear':
+            this.rotatePart(this.hinge.makeRotationX(Math.sin(phase + lag) * .35), pivot);
+            break;
+          case 'sunfish-dorsal': case 'sunfish-anal':
+            this.rotatePart(this.hinge.makeRotationX(stroke * (.18 + effort * .12) * (motion === 'sunfish-anal' ? -1 : 1)), pivot);
+            break;
+          case 'jelly-streamer':
+            this.rotatePart(this.hinge.makeRotationZ(Math.sin(phase * .8 + lag) * .12), pivot);
+            break;
+          case 'squid-arms': case 'squid-tentacle':
+            this.rotatePart(this.hinge.makeRotationZ(Math.sin(phase - .65) * .13), pivot);
+            break;
+          case 'claw-left': case 'claw-right': {
+            const opening = state === 'warning' ? .5 : state === 'attacking' ? .03 : .16 + stroke * .035;
+            this.rotatePart(this.hinge.makeRotationY(motion === 'claw-left' ? -opening : opening), pivot);
+            break;
+          }
+          case 'predator-jaw':
+            this.rotatePart(this.hinge.makeRotationZ(-predatorJawOpening(food,snapshotOffset)), pivot);
+            break;
+          case 'walking-leg':
+            this.rotatePart(this.hinge.makeRotationY(Math.sin(phase + lag) * (.025 + effort * .11)), pivot);
+            break;
         }
         if (part === batch.parts[0]) (pose.matrix ??= new THREE.Matrix4()).copy(this.transform.matrix);
         if (part.motion === 'arms') (pose.arms ??= new THREE.Matrix4()).copy(this.transform.matrix);
@@ -260,15 +319,20 @@ export class MarineSpeciesRenderer {
 
   private shrimp(batch: Batch): void {
     const deep = batch.species.id === 'deep-shrimp', krill = batch.species.id === 'krill';
-    const parts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 7; i++) { const a = i * .3; parts.push(sphere(Math.cos(a) * .65, Math.sin(a) * .45, 0, .23 - i * .012, .22, .2)); }
-    parts.push(fin([[-.4, .42], [-.95, .77], [-.77, .2]], .14));
+    // Reuse the original three batches for head, flexing abdomen and dark eyes.
+    const parts: THREE.BufferGeometry[] = [], tail: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 7; i++) {
+      const a = i * .3;
+      (i < 4 ? parts : tail).push(sphere(Math.cos(a) * .65, Math.sin(a) * .45, 0, .23 - i * .012, .22, .2));
+    }
+    tail.push(fin([[-.31, .42], [-.95, .77], [-.77, .2]], .14));
     for (const side of [-1, 1]) {
       parts.push(curve([[.65, .05, side * .08], [1.08, .36, side * .2], [deep ? 2.2 : 1.65, .52, side * .33]], .025));
       for (let i = 0; i < 4; i++) parts.push(curve([[.4 - i * .2, .2, side * .1], [.3 - i * .2, -.2, side * .27], [.45 - i * .2, -.32, side * .3]], .025));
     }
     this.part(batch, merge(parts), batch.species.color, { opacity: krill ? .8 : 1 });
-    this.eyes(batch, .7, .18, .17, .075);
+    this.part(batch, merge(tail), batch.species.color, { opacity: krill ? .8 : 1, motion: 'shrimp-tail', pivot: new THREE.Vector3(.32,.39,0) });
+    this.part(batch, merge([-1, 1].map(side => sphere(.72, .18, side * .2, .083, .083, .045))), '#112b36');
   }
 
   private star(batch: Batch): void {

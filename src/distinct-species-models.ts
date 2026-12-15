@@ -80,13 +80,13 @@ export function distinctSpeciesParts(id:string,color:string):LargeSpeciesPart[]|
     if(oar) {
       const crest:THREE.BufferGeometry[]=[];
       for(let i=0;i<15;i++)crest.push(fin([[.59-i*.18,.1],[.59-i*.18,.32],[.48-i*.18,.12]],.02));
-      crest.push(curve([[.61,.11,0],[.7,.65,0],[.35,.9,0]],.018));parts.push(part(merge(crest),'#d97d80'));
+      crest.push(curve([[.61,.11,0],[.7,.65,0],[.35,.9,0]],.018));parts.push(part(merge(crest),'#d97d80',{motion:'swim-tail',pivot:new THREE.Vector3(.4,0,0)}));
     }
     if(snail)for(const side of [-1,1])parts.push(part(sphere(.22,-.08,side*.4,.25,.055,.19),'#e2bdcc',{opacity:.7}));
     parts.push(eyes(gulper?.94:.72,gulper?.23:.07,gulper?.26:snail?.26:.18,.06));return parts;
   }
   if(id==='barreleye') {
-    return [part(sphere(-.23,-.06,0,.75,.28,.27),color),part(sphere(.47,.14,0,.5,.37,.34),'#addbcc',{opacity:.25}),part(merge([-1,1].map(s=>sphere(.46,.2,s*.14,.08,.2,.075))),'#a7d586'),part(fin([[-.76,0],[-1.19,.32],[-1.08,0],[-1.19,-.32]],.04),'#a1b6bf',{opacity:.65}),eyes(.78,-.045,.15,.035)];
+    return [part(sphere(-.23,-.06,0,.75,.28,.27),color),part(sphere(.47,.14,0,.5,.37,.34),'#addbcc',{opacity:.25}),part(merge([-1,1].map(s=>sphere(.46,.2,s*.14,.08,.2,.075))),'#a7d586'),part(fin([[-.76,0],[-1.19,.32],[-1.08,0],[-1.19,-.32]],.04),'#a1b6bf',{opacity:.65,motion:'swim-tail',pivot:new THREE.Vector3(-.76,0,0)}),eyes(.78,-.045,.15,.035)];
   }
   if(id==='giant-phantom-jelly') {
     const parts=[part(new THREE.SphereGeometry(1,20,12,0,Math.PI*2,0,Math.PI*.55).scale(.88,.55,.88),color,{opacity:.8})];

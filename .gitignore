@@ -7,3 +7,6 @@ artifacts/
 .env
 .DS_Store
 *.log
+
+# Source artwork (compressed game assets live in src/assets)
+generated_images/
