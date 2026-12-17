@@ -1,204 +1,266 @@
-/* Shared finishes for the live HUD and menus. Geometry stays in the component styles. */
+/* Shared colors for overlays above the water and the live game. */
 .playing,dialog {
-  --tide-aqua:#42eaf2;
-  --tide-heat:#ff743c;
-  --tide-text:#f3fbff;
-  --tide-soft:#b4cfde;
-  --tide-edge:#7cdced40;
-  --tide-inset:#03101cb3;
-  --tide-stripe:linear-gradient(115deg,var(--tide-aqua) 65%,transparent 66% 73%,var(--tide-aqua) 74% 82%,transparent 83%);
-  --tide-action:linear-gradient(115deg,#ff9c5b,var(--tide-heat) 72%,#ff602b);
+  --ocean-text:#f6fcff;
+  --ocean-soft:#c3e1ff;
+  --ocean-rim:#84ceff75;
+  --ocean-panel:linear-gradient(135deg,#063a78e0,#021b51e6 80%);
+  --ocean-inset:#00154291;
+  --ocean-shadow:inset 0 2px #cff6ff1f,0 3px 0 #00144740,0 8px 20px #00164233;
 }
-
-/* Quiet edges leave the middle of the water open for prey and warnings. */
 .playing #hud :is(.player-card,.room-card,#exploration-card,#ocean-event,#challenge-card,.bottom-hud) {
-  background:var(--tide-stripe) left top/52px 2px no-repeat,
-    linear-gradient(125deg,#0a2233e6,#030e1bec);
-  border-color:var(--tide-edge);
-  border-radius:4px 12px 4px 4px;
-  box-shadow:inset 0 1px #bdedff0d,0 5px 18px #01091338;
-  color:var(--tide-text);
-  font-variant-numeric:tabular-nums;
+  background:var(--ocean-panel);border:1px solid var(--ocean-rim);border-radius:18px;
+  box-shadow:var(--ocean-shadow);color:var(--ocean-text);font-variant-numeric:tabular-nums;
 }
 .playing :is(.room-card,#exploration-card,#challenge-card,#challenge-list),body dialog {
-  scrollbar-color:#3f8097 #071522;
+  scrollbar-color:#489ddd #062259;scrollbar-width:thin;
 }
+.playing #hud {z-index:2}
 .playing .topbar button,.playing #mobile-info-toggle,.playing #mobile-info-close {
-  background:#071829de;
-  border-color:var(--tide-edge);
-  border-radius:5px;
-  color:var(--tide-text);
-  box-shadow:inset 0 1px #b4eaff0d;
+  background:#041f57da;border:1px solid var(--ocean-rim);border-radius:22px;color:white;
+  box-shadow:var(--ocean-shadow);
 }
-.playing .topbar button:hover:not(:disabled),.playing #copy-room:hover {
-  background:#10364b;
-  border-color:var(--tide-aqua);
-}
+.playing .topbar button:hover:not(:disabled),.playing #copy-room:hover {background:#155fab;border-color:#a3e5ff}
 .playing :is(.health-row>b,.health-row>small,.player-top div>span,.progress-label,.player-wallet,.player-wallet>small,
   .depth-control small,.control-tip>span,.survival-time small,.room-top,#leave-button,
   #copy-room small,.ranking-title,#player-count,.event-card small,#event-time,#weather-label:not(.storm),
-  .exploration-heading small,#seafloor-note,.map-caption,#ocean-position,.expedition-goal small,.expedition-goal span,
+  #seafloor-note:not(.limited),.map-caption,#ocean-position,.expedition-goal small,.expedition-goal span,
   #challenge-toggle small,#challenge-preview small,#challenge-preview>div>span,.challenge-intro,.challenge-progress-label,
   #challenge-list li>p,.challenge-footnote,#adaptation-toggle small,#adaptation-status,.adaptation-intro,.adaptation-option>span) {
-  color:var(--tide-soft);
+  color:var(--ocean-soft);
 }
-.playing :is(.bottom-hud b,.player-top b,.health-row b>span,.expedition-goal b,#challenge-toggle b,
-  #challenge-preview>div:first-child,.challenge-row b,#adaptation-title,#event-title) {
-  color:var(--tide-text);
-  font-weight:700;
+.playing :is(.player-top b,.health-row b>span,.expedition-goal b,#challenge-toggle b,
+  #challenge-preview>div:first-child,.challenge-row b,#adaptation-title,#event-title,.depth-control b) {
+  color:var(--ocean-text);font-weight:750;
 }
-.playing :is(.player-wallet b,.challenge-reward) {color:#ffd086;font-weight:700}
-.playing .player-avatar {border-radius:5px;background:#49d9ff14;box-shadow:inset 0 0 0 1px #7cefff27}
+.playing :is(.player-wallet b,.challenge-reward) {color:var(--sun);font-weight:800}
+.playing .player-avatar {
+  border-radius:50%;background:linear-gradient(#0078c6,#063f95);
+  box-shadow:inset 0 2px 5px #23c7ff80,0 0 0 2px #98e7ff94;
+}
+.playing .player-avatar svg {filter:drop-shadow(0 2px 0 #00144999)}
 .playing :is(#hud-level,#survival-time),dialog .run-stats b {
-  font-family:"Arial Black",Arial,sans-serif;
-  font-weight:900;
-  font-style:italic;
-  color:var(--tide-aqua);
-  font-variant-numeric:tabular-nums;
+  font-family:"Arial Black",Arial,sans-serif;font-weight:900;color:var(--sun);font-variant-numeric:tabular-nums;
 }
+.playing #hud-level {font-style:italic;letter-spacing:-.04em;white-space:nowrap}
+.playing #hud-level::before {content:"Lv.";font-size:11px;margin-right:2px}
 .playing :is(.health-track,.progress-track,.stamina-track,.challenge-track) {
-  background:#89c4e026;
-  border-color:#70d2e129;
-  border-radius:2px;
+  background:#001338a6;border-color:#a1e4ff40;border-radius:20px;
+  box-shadow:0 1px #99cfff50,inset 0 2px 3px #000e3770;
 }
-/* Poison, low stamina, wounds and transformation keep their own alert colors. */
-.playing:not(.poisoned,.kaiju-active,.wounded) .health-track:not(.low) i {
-  background:linear-gradient(90deg,#14bfa9,#80fbb2);
+.playing :is(.health-track,.progress-track,.stamina-track,.challenge-track) i {
+  border-radius:20px;box-shadow:inset 0 2px #ffffff50,inset 0 -2px #0020611a;
 }
-.playing .progress-track i {background:linear-gradient(90deg,#f96932,#ffb25a)}
-.playing .stamina-track i:not(.low),.playing .challenge-track i {background:linear-gradient(90deg,#1298ce,var(--tide-aqua))}
-.playing .bottom-hud kbd {background:#63d6ff10;border-color:#83deed59;color:#cefbff}
+.playing:not(.poisoned,.kaiju-active,.wounded) .health-track:not(.low) i {background:linear-gradient(90deg,#12c799,#84ff94)}
+.playing .progress-track i {background:linear-gradient(90deg,#ff9a17,#ffef55)}
+.playing .boost-meter:not(.exhausted) .stamina-track i:not(.low),.playing .challenge-track i {background:linear-gradient(90deg,#13a6ff,var(--accent))}
+.playing .bottom-hud kbd {background:#4989dc4f;border-color:#83e7ff66;color:white;box-shadow:0 2px #00134a;border-radius:5px}
+.kaiju-active .control-tip .fish-only,body:not(.kaiju-active) .control-tip .kaiju-only {display:none}
+.playing .event-dot {border-color:var(--accent);background:var(--accent);box-shadow:0 0 8px #70f5ff80}
+.playing .status-dot {width:8px;height:8px;background:#76ffaf}
 .playing :is(#copy-room,#adaptation-panel,.adaptation-option) {
-  background:var(--tide-inset);
-  border-color:var(--tide-edge);
-  color:var(--tide-text);
-  border-radius:5px;
+  background:var(--ocean-inset);border-color:var(--ocean-rim);color:var(--ocean-text);border-radius:12px;
 }
-.playing :is(#copy-room b,#copy-room>span,#challenge-toggle strong,.challenge-symbol,.challenge-chevron,
-  .challenge-progress-label b,#adaptation-action,.adaptation-option>small,.adaptation-selected #adaptation-title) {color:var(--tide-aqua)}
-.playing #leaderboard li>span {color:#98bacf}
-.playing #leaderboard li>small {color:#d6e7ee}
-.playing #leaderboard li.self {background:#42eaf212;box-shadow:inset 2px 0 var(--tide-aqua);color:var(--tide-aqua)}
+.playing :is(#copy-room b,#copy-room>span,#challenge-toggle strong,.challenge-chevron,
+  .challenge-progress-label b,#adaptation-action,.adaptation-option>small,.adaptation-selected #adaptation-title) {color:var(--accent)}
+.playing #leaderboard li>span {color:#a2c6fa}
+.playing #leaderboard li>small {color:#d6efff}
+.playing #leaderboard li.self {background:#29b6ff38;border-radius:9px;color:#a7faff}
+.playing #leaderboard li:first-child>span,.playing .challenge-symbol {color:var(--sun);font-weight:900}
 .playing #adaptation-panel.adaptation-ready,.playing #mobile-info-toggle.ready {
-  background:#462519d9;
-  border-color:var(--tide-heat);
-  color:#ffd5b9;
+  background:#623413e6;border-color:var(--sun);color:#fff0ab;
 }
-.playing .adaptation-ready :is(#adaptation-title,#adaptation-action) {color:#ffbc86}
-.playing .adaptation-option:hover:not(:disabled),.playing .adaptation-option[aria-busy=true] {
-  background:#0b3446;
-  border-color:var(--tide-aqua);
+.playing .adaptation-ready :is(#adaptation-title,#adaptation-action) {color:var(--sun)}
+.playing .adaptation-option:hover:not(:disabled),.playing .adaptation-option[aria-busy=true] {background:#104887;border-color:var(--accent)}
+.playing #challenge-notice {color:#a7ffdf;border-color:#79fac55e;background:#2fd6a21a}
+.playing .exploration-heading {cursor:pointer;list-style:none;gap:7px;pointer-events:auto}
+.playing .exploration-heading::-webkit-details-marker,.guide-grid summary::-webkit-details-marker {display:none}
+.playing .exploration-heading svg {color:var(--accent);flex:none}
+.playing #zone-name {color:white;font-weight:800;white-space:nowrap}
+.playing #weather-label {margin-left:auto}
+.playing #depth-profile {height:auto}
+.exploration-heading::after,.guide-grid summary::after {
+  content:"";flex:none;width:7px;height:7px;transform:rotate(45deg);
+  border:solid #99eaff;border-width:0 2px 2px 0;margin:-3px 3px 0 1px;
 }
-.playing #challenge-notice {color:#9ff8cf;border-color:#79fac55e;background:#2fd6a21a}
+details[open]>.exploration-heading::after,.guide-grid details[open] summary::after {transform:rotate(225deg);margin-top:4px}
+.swimmer-label {
+  position:absolute;left:0;top:0;white-space:nowrap;will-change:transform;
+  color:#e0f8ff;background:#00164283;padding:2px 8px;font-size:11px;font-weight:700;
+  border-radius:12px;text-shadow:0 1px 2px #001339;
+}
+.swimmer-label.self {color:white;background:#00164255}
+.swimmer-label.self::before {content:"";display:inline-block;border-radius:50%;width:6px;height:6px;margin:0 6px 1px 0;background:var(--sun)}
 
-/* Transient prompts and touch controls. Keep the hit areas and pressed states. */
+/* Larger screens keep the swim lane clear. A summary expands into the depth map. */
+@media(min-width:1101px),(min-width:761px) and (min-height:501px) and (pointer:fine) {
+  .playing .topbar {justify-content:flex-end;padding:18px 22px}
+  .playing .brand {display:none}
+  .playing .topbar button {font-size:13px}
+  .playing .player-card,.playing #exploration-card {width:clamp(218px,19vw,252px);left:22px;padding:13px 16px}
+  .playing .player-card {top:18px}
+  .playing .player-top {gap:11px}
+  .playing .player-top b {font-size:16px}
+  .playing .player-top>div {gap:1px}
+  .playing .player-avatar {width:34px;height:34px;flex:none}
+  .playing .health-row {margin:10px 0 4px}
+  .playing .health-row>b,.playing .player-top div>span,.playing .progress-label,.playing .player-wallet,
+  .playing .room-top,.playing #leave-button,.playing .survival-time small,.playing .depth-control small,.playing .expedition-goal b,
+  .playing #challenge-toggle b,.playing .ranking-title,.playing #event-description,.playing .boost-meter b {font-size:12px}
+  .playing .health-row>small,.playing .player-wallet>small,.playing .expedition-goal span,.playing #challenge-preview small,
+  .playing .map-caption,.playing #seafloor-note,.playing .control-tip>span,.playing #ocean-position,.playing #weather-label {font-size:11px}
+  .playing .health-track {height:12px;margin-bottom:9px}
+  .playing .progress-track,.playing .stamina-track {height:7px}
+  .playing .progress-label {margin-top:4px}
+  .playing .player-wallet {gap:2px 8px;margin-top:8px;padding-top:6px}
+  .playing #exploration-card {top:226px;max-height:max(56px,calc(100dvh - 326px));overflow:auto;pointer-events:auto}
+  .playing.poisoned #exploration-card {top:259px;max-height:max(56px,calc(100dvh - 359px))}
+  .playing #exploration-card:not([open]) {border-radius:28px}
+  .playing #exploration-card:has(summary:hover) {border-color:#c6efff}
+  .playing :is(#seagull-panel,#fishing-panel) {top:235px;max-height:calc(100dvh - 246px);overflow:auto;pointer-events:auto}
+  .playing #ocean-event {top:18px;padding:9px 18px;min-width:0;max-width:min(36vw,380px);border-radius:24px}
+  .playing #event-title {font-size:14px}
+  .playing #event-time {font-size:15px;font-weight:800;color:var(--sun)}
+  .playing .event-card>div {gap:1px}
+  .playing .room-card,.playing #challenge-card {right:22px;width:clamp(205px,17vw,240px)}
+  .playing .room-card {top:68px;padding:11px 13px}
+  .playing #copy-room {margin:7px 0 10px;padding:7px 9px}
+  .playing #copy-room small,.playing #player-count {font-size:11px}
+  .playing #leave-button {font-weight:700;padding:4px 7px;border-radius:12px;background:#66b4ed30}
+  .playing #leave-button:hover {color:white;background:#ff6c3eab}
+  .playing #leaderboard {margin:5px 0 0}
+  .playing #leaderboard li {font-size:12px;gap:8px;padding:4px 7px}
+  .playing #leaderboard li>small,.playing #leaderboard li>span {font-size:11px}
+  .solo .ranking-title {margin-top:10px}
+  .playing #challenge-toggle {min-height:42px;padding:10px 14px}
+  .playing #challenge-toggle small,.playing #adaptation-toggle small {display:none}
+  .playing #challenge-toggle b,.playing #challenge-toggle strong {font-size:13px}
+  .playing .challenge-symbol {font-size:17px}
+  .playing #challenge-preview>div:first-child {font-size:12px}
+  .playing #challenge-card:not(.expanded,.choosing-adaptation,:has(.adaptation-ready,.adaptation-selected)) #adaptation-panel,
+  .playing #challenge-card:not(.all-complete) #challenge-next-detail {display:none}
+  .playing #challenge-card.expanded :is(.challenge-row,.challenge-intro,.challenge-progress-label,#challenge-list p,#adaptation-status,.adaptation-option>span) {font-size:11px}
+  .playing .bottom-hud {bottom:20px;gap:20px;padding:12px 20px}
+  .playing .bottom-hud>div+div {border-left:1px solid #9be4ff40;padding-left:20px}
+  .playing .boost-meter {width:200px}
+  .playing .survival-time,.playing .depth-control {gap:1px}
+  .playing #swim-depth {font-size:20px}
+  .playing .boost-meter>div:first-child {margin-bottom:9px}
+  .playing .control-tip {gap:7px}
+  .playing .control-tip kbd {padding:1px 4px;margin-right:2px}
+  .playing #prey-hint {bottom:106px;font-size:13px}
+  .playing #prey-hint span {font-size:12px}
+}
+@media(min-width:761px) and (max-width:1100px) {
+  .playing .topbar button span {display:none}
+  .playing .topbar button {width:38px;padding:0}
+}
+@media(min-width:761px) and (max-width:900px) and (min-height:501px) and (pointer:fine) {
+  .playing #ocean-event {max-width:calc(100vw - 500px)}
+}
+
+/* Keep hazard colors distinct from ordinary prompts. */
 .playing #toast {
-  background:#d8faff;
-  color:#06192b;
-  border-radius:4px;
-  box-shadow:inset 3px 0 var(--tide-aqua),0 5px 16px #00112140;
-  font-weight:700;
+  background:#f3fbff;color:var(--ink);border-radius:24px;
+  box-shadow:0 3px #6abcef,0 6px 18px #00226059;font-weight:750;
 }
 .playing #prey-hint:not(.danger,.toxic,.ink),.playing #combat-feedback.miss,.playing #touch-look-tip {
-  background:#061725db;
-  border-color:var(--tide-edge);
-  border-radius:5px;
-  color:var(--tide-text);
+  background:#031e51d9;border-color:var(--ocean-rim);border-radius:20px;color:var(--ocean-text);
 }
-.playing .hunt-reticle span {background:#041221e6}
-.playing #feeding-feedback:not(.toxic,.bait) {background:#062630ef;border-color:#58eacb99;border-radius:6px}
+.playing #prey-hint:not(.danger,.toxic,.ink) span {color:var(--ocean-soft)}
+.playing #prey-hint:not(.danger,.toxic,.ink) b {color:var(--sun);font-weight:700}
+.playing #touch-look-tip {margin:0}
+.playing .hunt-reticle span {background:#001b4ee6;border-radius:12px;padding:3px 8px}
+.playing #feeding-feedback:not(.toxic,.bait) {background:#062f59ed;border-color:#58eacb99;border-radius:16px}
 .playing #feeding-feedback:not(.toxic,.bait) :is(strong,.feeding-mark) {color:#82ffcf}
-.playing #mobile-details {background:#04111bf7;border-color:var(--tide-edge);color:var(--tide-text)}
-.playing #mobile-details .mobile-panel-note {color:var(--tide-soft)}
-.playing #touch-bite:not(.held,[aria-pressed=true]) {background:var(--tide-action);color:#281109;border-color:#ffc9a0}
-.playing #touch-bite:is(.held,[aria-pressed=true]) {background:#8e331a;color:#fff2e8;border-color:#ffd5a9;box-shadow:0 0 0 4px #ff743c44}
+.playing #mobile-details {background:#031842f7;border-color:var(--ocean-rim);color:var(--ocean-text)}
+.playing #mobile-details .mobile-panel-note {color:var(--ocean-soft)}
+.playing.mobile-details-open .topbar {visibility:hidden}
+.playing #touch-bite:not(.held,[aria-pressed=true]) {
+  background:var(--gold);border-color:#ffec79;box-shadow:var(--gold-relief);color:var(--ink);font-weight:800;
+}
+.playing #touch-bite:is(.held,[aria-pressed=true]) {background:#ae4817;color:#fff2e8;border-color:#ffd5a9;box-shadow:0 0 0 4px #ff743c44}
 .playing #touch-boost:not(.exhausted,.held,[aria-pressed=true]) {
-  background:linear-gradient(145deg,#116383e8,#091b32ed);
-  border-color:var(--tide-aqua);
-  color:var(--tide-text);
+  background:var(--wave);border-color:#97ecff;color:white;box-shadow:var(--button-relief);
 }
-.playing #touch-move {background:#06182b96;border-color:#a8f1ff99}
-.playing #touch-move:before {border-color:#9decff40}
-.playing #touch-move .touch-stick-knob {background:#7cefff8a;border-color:#b6feffba}
-.playing #touch-move .touch-stick-label {color:var(--tide-text)}
+.playing #touch-move {background:#04276599;border-color:#a8f1ff99}
+.playing #touch-move::before {border-color:#9decff40}
+.playing #touch-move .touch-stick-knob {background:linear-gradient(#99faffc9,#1588ffe6);border-color:#b6feffba}
+.playing #touch-move .touch-stick-label {color:white}
+.playing #hud :is(#fishing-panel,#seagull-panel,.kaiju-alert) {
+  border-radius:16px;border-color:#ffc575af;background:linear-gradient(130deg,#773528ed,#32163ded);
+  box-shadow:var(--ocean-shadow);
+}
+.playing #kaiju-hud[data-mode=objective] .kaiju-alert {background:var(--ocean-panel);border-color:var(--ocean-rim)}
+.playing #kaiju-hud[data-mode=objective] :is(.kaiju-detail,.kaiju-alert-mark) {color:var(--ocean-text)}
+.playing #kaiju-atomic.ready {background:var(--wave);border-color:var(--accent);box-shadow:var(--button-relief)}
+.playing #surface-status:not(.gull-danger) {background:var(--ocean-panel);border-color:var(--ocean-rim);color:white}
+.playing #surface-status:not(.gull-danger) small {color:var(--ocean-soft)}
 
-/* Pause, guide, room, connection, fish selection and run summary. */
+/* Menu surfaces inherit the same marine blues and golden action as the title screen. */
 body dialog,body #fish-selection-dialog,body #catalog-dialog {
-  background:var(--tide-stripe) left top/110px 3px no-repeat,
-    radial-gradient(ellipse at top left,#10425966,transparent 64%),
-    linear-gradient(140deg,#0a1c2e,#040e1b 84%);
-  color:var(--tide-text);
-  border:1px solid var(--tide-edge);
-  border-radius:6px 16px 6px 6px;
-  box-shadow:0 24px 90px #000811aa,inset 0 1px #bcf3ff12;
+  color:var(--ocean-text);
+  background:radial-gradient(ellipse 90% 260px at 68% -110px,#0f9dde75,transparent),
+    linear-gradient(154deg,#0d438c,#072860 50%,#051c4e);
+  border:2px solid #83d8ffad;border-radius:24px;
+  box-shadow:0 6px #031342,0 24px 90px #000d41aa,inset 0 3px #81ddff35;
 }
-body dialog::backdrop,body #catalog-dialog::backdrop {background:#010914b8;backdrop-filter:blur(9px)}
-dialog h2,dialog #catalog-title {color:#fff;font-weight:850}
-dialog .dialog-eyebrow {color:var(--tide-aqua);font-weight:800}
-dialog :is(.guide-note,.guide-grid p,.dialog-intro,.field-label,.text-button,.close-dialog,.fish-modal-close,
-  .fish-selection-intro,.fish-select-card p,.fish-select-card dt,#selection-status:not(.failed),.fish-selection-footer small,
-  .fish-wallet small,.end-currency small,.run-stats span,#end-challenges,#end-challenges small,#end-adaptation) {color:var(--tide-soft)}
-dialog :is(.guide-grid p,.guide-note) {font-size:13px;line-height:1.75}
-dialog .guide-grid h3 {font-size:15px}
-dialog .guide-grid>div>span,dialog .end-fish {color:var(--tide-heat)}
-dialog :is(#room-input,#server-input,.catalog-search-field,.fish-select-card,#end-challenges,#change-fish-after-death) {
-  background:var(--tide-inset);
-  color:var(--tide-text);
-  border-color:var(--tide-edge);
-  border-radius:6px;
+body dialog::backdrop,body #catalog-dialog::backdrop {background:#000f3ca3;backdrop-filter:blur(7px)}
+dialog h2,dialog #catalog-title {color:white;font-weight:850;letter-spacing:.025em;text-shadow:0 3px 0 #00194577}
+dialog .dialog-eyebrow {color:var(--accent);font-size:11px;font-weight:800}
+dialog :is(.guide-note,.guide-grid p,.dialog-intro,.field-label,.text-button,.close-dialog,
+  .end-currency small,.run-stats span,#end-challenges,#end-challenges small,#end-adaptation) {color:var(--ocean-soft)}
+dialog :is(.guide-grid p,.guide-note,.dialog-intro) {font-size:14px;line-height:1.75}
+dialog :is(.text-button,.field-label,.run-stats span,.end-currency small) {font-size:13px}
+dialog :is(.end-fish,.end-currency b) {color:var(--sun)}
+dialog :is(#room-input,#server-input,.catalog-search-field,#end-challenges,#change-fish-after-death) {
+  background:var(--ocean-inset);color:var(--ocean-text);border-color:var(--ocean-rim);border-radius:12px;
 }
-dialog :is(#room-input,#server-input,#catalog-search)::placeholder {color:#8faec0}
-dialog :is(#room-input,#server-input):focus,dialog .catalog-search-field:focus-within {border-color:var(--tide-aqua)}
-dialog .fish-select-card.selected,dialog .catalog-card.discovered:hover {
-  background:linear-gradient(140deg,#0c4053,#092139);
-  border-color:var(--tide-aqua);
-  box-shadow:inset 0 2px var(--tide-aqua);
-}
-dialog .fish-select-card h3 {color:#fff;font-weight:700}
-dialog .fish-select-card p {font-size:12px}
-dialog .fish-select-card dt,dialog .fish-select-card dd,dialog .fish-selection-footer small,dialog .fish-ownership {font-size:11px}
-dialog .fish-card-action,dialog #selection-status {font-size:12px;line-height:1.5}
-dialog .fish-select-card dd,dialog .fish-selection-footer>div>span {color:var(--tide-text)}
-dialog .fish-ownership {background:#020f1be8;color:#d3efff}
-dialog .fish-card-action {background:#103449;color:#d8faff;border-color:#5dcde060}
-dialog .selected :is(.fish-ownership,.fish-card-action),dialog :is(#end-challenges b,#end-adaptation b) {color:var(--tide-aqua)}
-dialog .locked :is(.fish-ownership,.fish-card-action),dialog :is(.fish-wallet b,.end-currency b) {color:#ffd086}
-dialog .locked .fish-card-action {background:#301f1b;border-color:#ffad654f}
-dialog .fish-card-action:hover:not(:disabled),dialog #change-fish-after-death:hover {border-color:var(--tide-aqua)}
+dialog :is(#room-input,#server-input,#catalog-search)::placeholder {color:#a4c1e4}
+dialog :is(#room-input,#server-input):focus,dialog .catalog-search-field:focus-within {border-color:var(--accent)}
+dialog :is(#end-challenges b,#end-adaptation b) {color:var(--accent)}
+dialog #change-fish-after-death:hover {border-color:var(--accent)}
 dialog .primary-button {
-  color:#24120d;
-  background:var(--tide-action);
-  border-radius:4px 10px 4px 4px;
-  box-shadow:inset 0 1px #ffd6b679,0 4px 14px #01071350;
-  font-weight:850;
+  color:var(--ink);background:var(--gold);border:1.5px solid #ffed79;
+  border-radius:16px;box-shadow:var(--gold-relief);font-size:16px;font-weight:850;
 }
-dialog .primary-button:hover:not(:disabled) {background:#ff9a5c}
-dialog :is(.text-button,.close-dialog,.fish-modal-close):hover {color:#fff}
+dialog .primary-button:hover:not(:disabled) {background:var(--gold);filter:brightness(1.09)}
+dialog :is(.text-button,.close-dialog):hover {color:white}
+dialog .close-dialog,dialog #catalog-close {
+  width:38px;height:38px;line-height:1;padding:0;display:grid;place-items:center;
+  background:#01184977;border:1px solid var(--ocean-rim);border-radius:50%;color:white;
+}
+#help-dialog {max-width:660px}
+#help-dialog .guide-grid {display:block}
+.guide-grid details {background:#00164573;border:1px solid #9adbff40;margin:9px 0;border-radius:16px}
+.guide-grid details[open] {border-color:#83d8ffad}
+.guide-grid summary {display:flex;align-items:center;list-style:none;gap:12px;padding:13px 16px;font-weight:800;cursor:pointer}
+.guide-grid summary span {color:var(--sun);font-weight:900;font-style:italic}
+.guide-grid summary::after {margin-left:auto}
+.guide-grid details p {padding:0 18px 16px;text-align:justify}
+#help-dialog .guide-note {font-size:13px}
 
-/* Retain distinct discovery, locked and toxic states in the field guide. */
+/* The index deliberately uses quieter colors for undiscovered species. */
 #catalog-dialog :is(#catalog-discovery-count,#catalog-discovery-count>span,.catalog-card-number,
-  #catalog-status:not(.failed),#catalog-close,#catalog-empty>p,.catalog-more dt,.catalog-more dd>small) {color:var(--tide-soft)}
+  #catalog-status:not(.failed),#catalog-close,#catalog-empty>p,.catalog-more dt,.catalog-more dd>small) {color:var(--ocean-soft)}
 #catalog-dialog :is(#catalog-discovery-count>b,.catalog-card-arrow,#catalog-back,.catalog-more summary,
-  #catalog-species-header p>b,.catalog-search-field svg) {color:var(--tide-aqua)}
-#catalog-dialog :is(#catalog-search,.catalog-card.discovered b,.catalog-more dd,.catalog-fact) {color:var(--tide-text)}
-dialog .catalog-card {border-radius:5px;border-color:#8dcddd20;background:#051120a8}
-dialog .catalog-card.discovered {background:#0a2436;border-color:var(--tide-edge)}
-dialog .catalog-trait:not(.toxic) {color:#b2f7ff;background:#42eaf215;border-color:#42eaf252}
-
-@media(min-width:761px) and (pointer:fine) {
-  .playing .player-top b,.playing #zone-name {font-size:15px}
-  .playing .health-row>b,.playing .player-top div>span,.playing .progress-label,.playing .player-wallet,.playing #leave-button,.playing .room-top,
-  .playing .survival-time small,.playing .depth-control small,.playing .expedition-goal b,.playing .event-card small,.playing #challenge-toggle b {font-size:11px}
-  .playing .player-wallet>small,.playing #seafloor-note,.playing .expedition-goal span,.playing #challenge-preview small,.playing .control-tip>span,.playing #ocean-position {font-size:10px}
-  .playing .player-card,.playing #exploration-card {width:clamp(200px,18vw,246px)}
-  .playing #exploration-card {max-height:calc(100dvh - 440px);overflow:auto;pointer-events:auto;scrollbar-width:thin}
-  .playing.poisoned #exploration-card {top:355px;max-height:calc(100dvh - 465px)}
-}
-@media(max-width:520px){dialog .guide-grid {grid-template-columns:1fr}}
-@media(max-width:1000px) { .playing .topbar button span {display:none} }
-
-.solo .ranking-title {margin-top:18px}
+  #catalog-species-header p>b,.catalog-search-field svg) {color:var(--accent)}
+#catalog-dialog :is(#catalog-search,.catalog-card.discovered b,.catalog-more dd,.catalog-fact,#catalog-species-header h3) {color:white}
+#catalog-dialog #catalog-search {font-size:16px!important}
+#catalog-dialog .catalog-header {border-color:#8bdcff47}
+#catalog-dialog .catalog-card {border-radius:15px;border-color:#91d7ff35;background:#001c4b80}
+#catalog-dialog .catalog-card.locked :is(.catalog-card-question,b) {color:#89aee4}
+#catalog-dialog .catalog-card.discovered {background:linear-gradient(145deg,#126eb0,#0a2e6b);border-color:var(--ocean-rim)}
+#catalog-dialog .catalog-card.discovered b {font-size:13px;font-weight:700}
+#catalog-dialog .catalog-card.discovered:hover {border-color:var(--accent);box-shadow:inset 0 0 18px #39ecff38}
+#catalog-dialog .catalog-trait:not(.toxic) {color:#b2f7ff;background:#42eaf215;border-color:#42eaf252}
 #pause-dialog {text-align:center;max-width:min(360px,92vw)}
-#resume-button {justify-content:center;font-size:16px}
+#resume-button {justify-content:center}
 #pause-home {margin-top:16px;min-height:44px;padding:8px;background:transparent;border:none;color:#bfe8ff}
 #pause-home:hover {color:white;text-decoration:underline}
+@media(max-width:520px) {
+  body dialog,body #fish-selection-dialog,body #catalog-dialog {border-radius:18px}
+  #help-dialog h2 {font-size:21px}
+  .guide-grid summary {font-size:14px;padding:11px 13px}
+  .guide-grid details p {padding:0 13px 14px}
+  dialog #catalog-close {right:10px;top:13px}
+}

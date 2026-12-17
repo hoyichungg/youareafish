@@ -1,5 +1,291 @@
-#fish-selection-dialog{max-width:790px;width:calc(100vw - 32px);padding:30px;overflow:auto;max-height:90vh;background:linear-gradient(150deg,#113b3e,#092a32 76%);border-color:#a2bea05c}.fish-modal-close{position:absolute;right:16px;top:10px;border:0;background:none;color:#b2c7ad;font-size:28px;padding:0 5px}.fish-selection-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-right:25px}.fish-selection-heading h2{font-size:24px;margin:11px 0}.fish-selection-heading .dialog-eyebrow{font-size:8px}.fish-wallet{white-space:nowrap;text-align:right;display:flex;flex-direction:column;gap:6px}.fish-wallet small{font-size:9px;color:#a6bba5}.fish-wallet b{font-size:25px;font-weight:500;color:#efcf89}.fish-selection-intro{font-size:11px;line-height:1.8;margin:3px 0 14px;color:#a9c2b0}#selection-status{font-size:10px;line-height:1.7;min-height:18px;color:#cad9b3;padding:8px 10px;border-radius:6px;background:#c7dfad0a;margin-bottom:16px}#selection-status.failed{color:#ecc2af;background:#cc8f7515}.selection-retry{margin:-5px 0 16px;border:1px solid #d4c39c77;background:none;border-radius:5px;padding:8px 15px;font-size:10px;color:#e8d8b9}#fish-selection-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.fish-select-card{display:flex;flex-direction:column;min-width:0;border:1px solid #a9cdb42b;border-radius:10px;background:#06262b99;padding:12px;overflow:hidden;transition:border-color .2s,background .2s}.fish-select-card.selected{border-color:#d6e99b;background:#bdd28c0d;box-shadow:inset 0 0 20px #cee89406}.fish-card-visual{height:91px;position:relative;color:#acc8aa;background:radial-gradient(ellipse at center,#90bdbb18,transparent 70%);margin:-3px -3px 3px}.fish-card-visual svg{width:100%;height:100%}.fish-mackerel .fish-card-visual{color:#7fb4c4}.fish-barracuda .fish-card-visual{color:#b6bc8a}.fish-reef-shark .fish-card-visual{color:#82a0a9}.fish-grouper .fish-card-visual{color:#c9af84}.fish-ownership{position:absolute;right:0;top:0;font-size:8px;color:#c4d4ad;background:#103236b8;padding:4px 6px;border-radius:4px}.selected .fish-ownership{color:#e2eead}.locked .fish-ownership{color:#e7c68f}.fish-select-card h3{font-size:14px;font-weight:500;margin:7px 0;color:#e2ead0}.fish-select-card p{font-size:10px;line-height:1.7;color:#99b5a7;margin:0 0 11px;min-height:51px}.fish-select-card dl{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin:0 0 13px;padding-top:11px;border-top:1px solid #c5d2af18}.fish-select-card dl>div{display:flex;justify-content:space-between;gap:5px;white-space:nowrap}.fish-select-card dt{font-size:8px;color:#8aa99b}.fish-select-card dd{margin:0;font-size:9px;color:#cbd8ba}.fish-card-action{margin-top:auto;background:#92b89116;border:1px solid #97bd914d;border-radius:6px;min-height:34px;font-size:10px;color:#d7e5b6;padding:7px 4px}.locked .fish-card-action{color:#e6ca9e;border-color:#c7a7784d;background:#c6a87c09}.fish-card-action:disabled{cursor:default;opacity:.62}.selected .fish-card-action{color:#e5efbf;background:#c6df9515}.fish-selection-footer{display:flex;align-items:center;gap:25px;margin-top:23px;padding-top:18px;border-top:1px solid #9fbd9c2b}.fish-selection-footer>div{display:flex;flex:1;flex-direction:column;gap:6px}.fish-selection-footer>div>span{font-size:11px;color:#c3d4ae}.fish-selection-footer small{font-size:8px;line-height:1.7;color:#7f9f90}.fish-selection-footer .primary-button{width:auto;min-width:190px;min-height:43px;padding:12px 20px;font-size:12px}.player-wallet{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:9px;color:#b6cb9c;margin-top:12px;padding-top:10px;border-top:1px solid #91bba125}.player-wallet b{font-weight:500;color:#e7ce91}.end-currency{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 0;margin:15px 0;border-top:1px solid #b9cd9433;border-bottom:1px solid #b9cd9433}.end-currency>div{display:flex;flex-direction:column;gap:6px}.end-currency b{font-size:18px;color:#ebd19b;font-weight:500}.end-currency small{font-size:9px;color:#93b399}#change-fish-after-death{border:1px solid #a8c18d55;border-radius:7px;margin-top:10px;padding:11px;color:#cddfb2}
-@media(max-width:620px){#fish-selection-dialog{padding:23px 17px;max-height:90vh}.fish-selection-heading{gap:10px;padding-right:13px}.fish-selection-heading h2{font-size:19px}.fish-wallet b{font-size:22px}#fish-selection-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fish-select-card{padding:10px}.fish-card-visual{height:80px}.fish-select-card h3{font-size:12px}.fish-select-card p{font-size:9px;min-height:61px}.fish-select-card dl{gap:8px 6px}.fish-select-card dt{font-size:7px}.fish-select-card dd{font-size:8px}.fish-selection-footer{gap:12px;align-items:stretch}.fish-selection-footer .primary-button{min-width:0;width:45%;justify-content:center;font-size:11px;padding:11px}.fish-selection-footer small{font-size:7px}.fish-selection-intro{font-size:10px}#selection-status{font-size:9px}.player-wallet{font-size:8px;margin-top:9px;padding-top:8px}}
+/* Keep the action and currency visible while comparing a scrollable roster. */
+#fish-selection-dialog {
+  --selection-ink: #051941;
+  --selection-soft: #beddf7;
+  --selection-aqua: #6af3ff;
+  --selection-gold: #ffda37;
+  width: calc(100vw - 28px);
+  max-width: 1090px;
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 2.2vw, 26px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+}
+#fish-selection-dialog[open] {display:flex; flex-direction:column}
+#fish-selection-dialog :is(.fish-selection-heading,.fish-selection-info,.fish-selection-footer,.fish-wallet) {
+  display:flex;
+  align-items:center;
+  gap:16px;
+  flex-shrink:0;
+}
+#fish-selection-dialog h2 {margin:0; font-size:clamp(21px, 2.4vw, 28px)}
+#fish-selection-dialog .fish-wallet {margin-left:auto; gap:7px; white-space:nowrap}
+#fish-selection-dialog .fish-wallet svg {width:24px; height:24px}
+#fish-selection-dialog .fish-wallet small {font-size:12px; color:var(--selection-soft)}
+#fish-selection-dialog .fish-wallet b {font-size:22px; font-weight:850; color:var(--selection-gold)}
+#fish-selection-dialog .fish-modal-close {
+  position:static;
+  width:42px;
+  height:42px;
+  font-size:28px;
+  line-height:1;
+  padding:0;
+  border:1px solid #a2e6ff66;
+  border-radius:50%;
+  background:#03174383;
+  color:white;
+}
+#fish-selection-dialog .fish-modal-close:hover {background:#1e66b3}
+#fish-selection-dialog .fish-selection-info {
+  margin:5px 0 14px;
+  gap:10px;
+  color:var(--selection-soft);
+  font-size:13px;
+  line-height:1.5;
+}
+#fish-selection-dialog #selection-status.failed {color:#ffd3a4}
+#fish-selection-dialog .selection-retry {
+  padding:6px;
+  white-space:nowrap;
+  border:none;
+  background:none;
+  color:var(--selection-gold);
+  text-decoration:underline;
+}
+#fish-selection-grid {
+  display:grid;
+  grid-template-columns:repeat(5, minmax(0, 1fr));
+  grid-auto-rows:max-content;
+  align-content:start;
+  gap:clamp(8px, 1vw, 14px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  min-height:115px;
+  padding:3px;
+  margin:-3px;
+}
+#fish-selection-dialog .fish-select-card {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  background:linear-gradient(180deg,#0b4280,#071f50 55%,#061b45);
+  border:2px solid #7bc9ff42;
+  border-radius:16px;
+  padding:clamp(8px, 1vw, 13px);
+  box-shadow:inset 0 2px #adf5ff1a;
+  color:#fff;
+  transition:border-color .15s, background-color .15s;
+  overflow:hidden;
+}
+#fish-selection-dialog .fish-select-card.selected {
+  border-color:var(--selection-aqua);
+  background:linear-gradient(180deg,#126eb0,#08396c 55%,#082953);
+  box-shadow:inset 0 0 18px #46e9ff25,0 0 0 2px #39ecff24;
+}
+#fish-selection-dialog .fish-card-visual {
+  height:clamp(94px, 11.7vw, 130px);
+  margin:-10px -8px 4px;
+  display:grid;
+  grid-template:minmax(0,1fr) / minmax(0,1fr);
+  place-items:center;
+  background:
+    radial-gradient(circle at 80% 20%,#a4ffff75 1px,transparent 2px),
+    radial-gradient(circle at 17% 31%,#b6ffff83 1px,transparent 2px),
+    radial-gradient(ellipse at 50% 45%, #29cbfb77,transparent 71%);
+}
+#fish-selection-dialog .fish-card-visual :is(canvas,svg) {
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  object-fit:contain;
+  color:#9ddffb;
+  filter:drop-shadow(0 5px 4px #02174388);
+  transition:transform .2s ease-out;
+}
+#fish-selection-dialog .fish-card-visual canvas:not([hidden]) + svg {display:none}
+#fish-selection-dialog .fish-card-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:4px;
+  flex-wrap:wrap;
+}
+#fish-selection-dialog h3 {
+  font-size:clamp(15px,1.45vw,18px);
+  line-height:1.35;
+  font-weight:850;
+  margin:0;
+}
+#fish-selection-dialog .fish-ownership {
+  background:#9cd9ff14;
+  color:#cdeeff;
+  font-size:11px;
+  font-weight:750;
+  border-radius:7px;
+  padding:3px 6px;
+  white-space:nowrap;
+}
+#fish-selection-dialog .selected .fish-ownership {color:var(--selection-ink); background:var(--selection-aqua)}
+#fish-selection-dialog .locked .fish-ownership {color:var(--selection-gold); background:#071536c9}
+#fish-selection-dialog .fish-select-card p {
+  margin:8px 0 13px;
+  color:var(--selection-soft);
+  font-size:13px;
+  line-height:1.55;
+  text-wrap:pretty;
+}
+#fish-selection-dialog dl {
+  display:grid;
+  margin:auto 0 14px;
+  padding-top:11px;
+  border-top:1px solid #92d6ff33;
+  gap:6px;
+  font-size:13px;
+  line-height:1.4;
+}
+#fish-selection-dialog dl div {display:flex; justify-content:space-between; gap:4px}
+#fish-selection-dialog dt {color:var(--selection-soft)}
+#fish-selection-dialog dd {margin:0; color:white; font-weight:750}
+#fish-selection-dialog dd.better {color:#79f6d0}
+#fish-selection-dialog dd.worse {color:#ffbda6}
+#fish-selection-dialog .fish-card-action {
+  background:linear-gradient(#208ee0, #1061bb);
+  color:#fff;
+  border:1px solid #96e9ff82;
+  border-radius:10px;
+  padding:7px 2px;
+  min-height:42px;
+  font-size:13px;
+  font-weight:800;
+}
+#fish-selection-dialog .fish-card-action:disabled {
+  cursor:default;
+  opacity:1;
+  background:#04163f93;
+  color:#b3cce4;
+  border-color:#7198ca4f;
+}
+#fish-selection-dialog .selected .fish-card-action {color:var(--selection-aqua); border-color:#64e8ff66}
+#fish-selection-dialog .locked .fish-card-action:enabled {
+  background:var(--selection-gold);
+  border-color:#fff9ab;
+  color:var(--selection-ink);
+}
+#fish-selection-dialog .fish-card-action:focus-visible {outline-offset:1px}
+#fish-selection-dialog .fish-select-card:has(button:enabled):hover {border-color:#b7f6ff}
+#fish-selection-dialog .fish-select-card:has(button:enabled):hover canvas {transform:scale(1.04) rotate(-3deg)}
+/* Extend selection to the whole card, but require the labeled button to spend coins. */
+#fish-selection-dialog .fish-select-card:not(.locked) .fish-card-action:enabled {filter:none}
+#fish-selection-dialog .fish-select-card:not(.locked) .fish-card-action:enabled::after {
+  content:"";
+  position:absolute;
+  inset:0;
+}
+#fish-selection-dialog .fish-selection-footer {
+  margin-top:18px;
+  justify-content:space-between;
+}
+#fish-selection-dialog .fish-selection-footer>div {
+  display:grid;
+  gap:4px;
+  font-size:14px;
+  font-weight:750;
+}
+#fish-selection-dialog .fish-selection-footer small {
+  color:var(--selection-soft);
+  font-size:12px;
+  line-height:1.4;
+  font-weight:500;
+}
+#fish-selection-dialog #selection-confirm {
+  justify-content:center;
+  flex-shrink:0;
+  min-width:190px;
+  width:auto;
+  padding:12px 24px;
+  min-height:48px;
+  font-size:17px;
+  white-space:nowrap;
+}
+@media(max-width:940px) {
+  #fish-selection-dialog .fish-select-card p,
+  #fish-selection-dialog .fish-card-action,
+  #fish-selection-dialog dl {font-size:12px}
+  #fish-selection-dialog .fish-ownership {font-size:10px; padding:3px 4px}
+}
+@media(max-width:799px),(max-height:550px) {
+  #fish-selection-dialog {
+    width:calc(100vw - 16px);
+    max-width:540px;
+    max-height:calc(100dvh - 16px);
+    padding:12px;
+  }
+  #fish-selection-dialog .fish-selection-heading {gap:10px}
+  #fish-selection-dialog .fish-wallet small {position:absolute; clip-path:inset(50%)}
+  #fish-selection-dialog .fish-selection-info {font-size:12px; margin:4px 0 10px}
+  #fish-selection-grid {grid-template-columns:minmax(0,1fr); gap:8px}
+  #fish-selection-dialog .fish-select-card {
+    display:grid;
+    grid-template-columns:32% minmax(0,1fr);
+    grid-template-rows:auto 1fr auto;
+    gap:4px 10px;
+    padding:8px;
+    border-radius:12px;
+  }
+  #fish-selection-dialog .fish-card-visual {
+    grid-row:1/3;
+    margin:0 -4px;
+    height:auto;
+    min-height:54px;
+    contain:size;
+  }
+  #fish-selection-dialog .fish-card-action {
+    grid-area:3/1;
+    min-height:40px;
+    padding:4px 1px;
+    line-height:1.4;
+  }
+  #fish-selection-dialog .fish-select-card p {margin:0; line-height:1.45}
+  #fish-selection-dialog dl {
+    grid-template-columns:1.2fr 1fr;
+    align-self:center;
+    border:none;
+    padding:0;
+    margin:0;
+    gap:3px 9px;
+    line-height:1.3;
+  }
+  #fish-selection-dialog .fish-ownership {font-size:11px}
+  #fish-selection-dialog .fish-selection-footer {margin-top:12px; gap:8px}
+  #fish-selection-dialog .fish-selection-footer>div {font-size:12px}
+  #fish-selection-dialog .fish-selection-footer small {font-size:11px}
+  #fish-selection-dialog #selection-confirm {min-width:0; padding:10px 14px; font-size:15px}
+}
+@media(max-width:360px) {
+  #fish-selection-dialog dl {font-size:11px; gap:3px 6px}
+  #fish-selection-dialog .fish-card-action {font-size:11px}
+}
+@media(min-width:720px) and (max-height:550px) {
+  #fish-selection-dialog {max-width:980px}
+  #fish-selection-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #fish-selection-dialog .fish-select-card {padding:6px 8px; gap:2px 10px}
+  #fish-selection-dialog .fish-select-card p {font-size:12px}
+}
+@media(max-height:550px) {
+  #fish-selection-dialog {max-height:calc(100dvh - 12px); padding:10px 14px}
+  #fish-selection-dialog .fish-selection-heading {gap:12px}
+  #fish-selection-dialog .fish-selection-info {margin:0 0 8px; font-size:12px}
+  #fish-selection-dialog .fish-selection-footer {margin-top:9px}
+  #fish-selection-dialog #selection-confirm {min-height:42px; padding:8px 14px}
+}
+
+/* Live HUD and run summary. */
+.player-wallet{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:9px;color:#b6cb9c;margin-top:12px;padding-top:10px;border-top:1px solid #91bba125}.player-wallet b{font-weight:500;color:#e7ce91}.end-currency{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 0;margin:15px 0;border-top:1px solid #b9cd9433;border-bottom:1px solid #b9cd9433}.end-currency>div{display:flex;flex-direction:column;gap:6px}.end-currency b{font-size:18px;color:#ebd19b;font-weight:500}.end-currency small{font-size:9px;color:#93b399}#change-fish-after-death{border:1px solid #a8c18d55;border-radius:7px;margin-top:10px;padding:11px;color:#cddfb2}
+@media(max-width:620px){.player-wallet{font-size:8px;margin-top:9px;padding-top:8px}}
 .player-wallet{flex-wrap:wrap}.player-wallet>small{width:100%;font-size:8px;color:#8fae9a}.player-top div>span{max-width:145px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(min-width:761px){#exploration-card,#fishing-panel,#seagull-panel{top:330px}}
 @media(max-width:760px){#exploration-card{top:273px}.poisoned #exploration-card{top:293px}.player-wallet>small{font-size:7px}.player-top div>span{max-width:105px}}

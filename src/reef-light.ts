@@ -66,8 +66,15 @@ const floorLight = /* glsl */ `
     float grain = texture2D(reefPattern, vReefWorld.xz / 500.0).a - 0.5;
     float mask = reefSun * (1.0 - smoothstep(460.0, 1150.0, depth));
     float caustic = a * (0.85 + b) + 0.52 * b;
-    vec3 filtered = vec3(0.58, 0.75, 0.79) + vec3(1.20, 1.11, 0.90) * caustic;
-    outgoingLight *= mix(vec3(1.0), filtered + flow.x * 0.18 + grain * 0.21, mask);
+    float filaments = smoothstep(0.58, 1.12, caustic);
+    vec3 filtered = vec3(0.65, 0.88, 0.98) + vec3(1.4, 1.32, 1.05) * caustic;
+    #ifdef REEF_SAND
+      // A wider, cooler shadow band separates the sandy shelf from the distant blue water.
+      float bank = smoothstep(-0.37, 0.29, flow.y + 0.25 * flow.x);
+      filtered *= mix(vec3(0.23, 0.60, 0.96), vec3(0.83, 1.04, 1.12), bank);
+    #endif
+    outgoingLight *= mix(vec3(1.0), filtered + flow.x * 0.15 + grain * 0.15, mask);
+    outgoingLight += vec3(0.12, 0.32, 0.34) * filaments * mask * max(0.0, dot(normal, viewMatrix[1].xyz));
   }
 `;
 
@@ -98,7 +105,7 @@ export function createReefParticles(count: number, waterTop: number): THREE.Poin
         float submerged = smoothstep(2.0, 32.0, uWaterTop - cameraPosition.y - delta.y);
         vSparkle = fade * submerged * (0.7 + 0.3 * sin(t + position.y * 73.0));
         gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * delta, 1.0);
-        gl_PointSize = clamp((780.0 + position.z * 930.0) / max(90.0, distanceToEye), 1.0, 4.0);
+        gl_PointSize = clamp((810.0 + position.z * 1330.0) / max(90.0, distanceToEye), 1.0, 6.0);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -106,8 +113,9 @@ export function createReefParticles(count: number, waterTop: number): THREE.Poin
       uniform vec3 uFogColor;
       varying float vSparkle;
       void main() {
-        float a = 1.0 - smoothstep(0.07, 0.5, length(gl_PointCoord - 0.5));
-        vec3 c = mix(uFogColor, vec3(0.6, 0.89, 0.79), 0.53);
+        float radius = length(gl_PointCoord - 0.5);
+        float a = 1.0 - smoothstep(0.12, 0.5, radius);
+        vec3 c = mix(uFogColor, vec3(0.64, 0.96, 1.0), 0.72);
         gl_FragColor = vec4(c, a * vSparkle * uOpacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -144,7 +152,7 @@ function makeBeams(time: THREE.Uniform<number>, sun: THREE.Uniform<number>) {
         float weight = smoothstep(280.0, 640.0, d) * (1.0 - smoothstep(1100.0, 1800.0, d));
         float depth = position.y * (690.0 + seed.y * 360.0);
         vec2 right = vec2(viewMatrix[0].x, viewMatrix[2].x);
-        float width = (56.0 + seed.z * 117.0) * (0.65 + position.y * 0.85);
+        float width = (65.0 + seed.z * 118.0) * (0.72 + position.y * 1.15);
         vec2 p = anchor + depth * vec2(0.25, -0.39) + right * (position.x * width + sin(phase) * 15.0);
         vBeam = position.xy;
         vWeight = weight * (0.82 + 0.18 * cos(phase * 1.6));
@@ -160,8 +168,9 @@ function makeBeams(time: THREE.Uniform<number>, sun: THREE.Uniform<number>) {
       void main() {
         float edge = 1.0 - smoothstep(0.0, 1.0, abs(vBeam.x));
         float fade = smoothstep(0.0, 0.025, vBeam.y) * (1.0 - smoothstep(0.0, 1.0, vBeam.y));
-        float streak = 0.7 + 0.17 * cos(vBeam.x * 8.5) + 0.13 * sin(vBeam.x * 20.0);
-        gl_FragColor = vec4(0.65, 0.96, 0.89, 0.14 * reefSun * vWeight * fade * edge * streak);
+        float streak = 0.48 + 0.23 * cos(vBeam.x * 9.5) + 0.12 * sin(vBeam.x * 25.0);
+        streak += 0.42 * smoothstep(0.8, 1.0, cos(vBeam.x * 34.0 + vWeight));
+        gl_FragColor = vec4(0.42, 0.92, 1.0, 0.24 * reefSun * vWeight * fade * edge * streak);
       }
     `,
   });
@@ -173,9 +182,9 @@ function makeBeams(time: THREE.Uniform<number>, sun: THREE.Uniform<number>) {
 
 export class ReefLight {
   private readonly clock = new THREE.Uniform(0);
-  private readonly sunlight = new THREE.Uniform(0);
-  private readonly water = new THREE.Color('#07879a');
-  private readonly pattern = new THREE.Uniform(makeReefTexture());
+  readonly sunlight = new THREE.Uniform(0);
+  private readonly water = new THREE.Color('#006ce3');
+  readonly pattern = new THREE.Uniform(makeReefTexture());
   readonly beams = makeBeams(this.clock, this.sunlight);
   private readonly horizon = new THREE.Mesh(new THREE.SphereGeometry(4200, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false,
@@ -192,10 +201,10 @@ export class ReefLight {
       varying vec3 vRay;
       void main() {
         vec3 ray = normalize(vRay);
-        float up = smoothstep(-0.28, 0.46, ray.y);
-        float glow = max(dot(ray, vec3(-0.23, 0.86, 0.45)), 0.0);
-        vec3 sky = mix(vec3(0.01, 0.28, 0.4), vec3(0.42, 0.99, 0.95), up);
-        gl_FragColor = vec4(sky + glow * glow * 0.18, 0.68 * reefSun * up);
+        float up = smoothstep(-0.28, 0.18, ray.y);
+        float glow = max(dot(ray, normalize(vec3(-0.25, 0.6, 0.39))), 0.0);
+        vec3 sky = mix(vec3(0.0, 0.19, 0.6), vec3(0.06, 0.88, 1.0), up);
+        gl_FragColor = vec4(sky + glow * glow * 0.33, 0.86 * reefSun * up);
       }
     `,
   }));
@@ -211,9 +220,23 @@ export class ReefLight {
         Object.assign(shader.uniforms, uniforms);
         // Reconstruct from the final view-space vertex so the same projection
         // works across adjacent terrain tiles, instanced rocks and swaying plants.
-        shader.vertexShader = 'varying vec3 vReefWorld;\n' + shader.vertexShader.replace(
+        shader.vertexShader = `
+          varying vec3 vReefWorld;
+          #ifdef REEF_KELP
+            uniform float reefTime;
+            attribute float bladePhase;
+          #endif
+        ` + shader.vertexShader.replace(
           '#include <project_vertex>',
-          '#include <project_vertex>\nvReefWorld = cameraPosition + mvPosition.xyz * mat3(viewMatrix);'
+          `
+            #ifdef REEF_KELP
+              // Ripple along individual leaves while their roots stay on the bed.
+              float sway = 8.0 * smoothstep(0.0, 240.0, transformed.y);
+              transformed.xz += sway * vec2(sin(bladePhase - reefTime * 1.6), cos(bladePhase - reefTime));
+            #endif
+            #include <project_vertex>
+            vReefWorld = cameraPosition + mvPosition.xyz * mat3(viewMatrix);
+          `
         );
         shader.fragmentShader = `
           varying vec3 vReefWorld;
@@ -238,7 +261,7 @@ export class ReefLight {
     this.beams.position.x = camera.position.x;
     this.beams.position.z = camera.position.z;
     this.horizon.position.copy(camera.position);
-    fog.color.lerp(this.water, this.sunlight.value * 0.71);
+    fog.color.lerp(this.water, this.sunlight.value * 0.85);
   }
 
   dispose(): void {

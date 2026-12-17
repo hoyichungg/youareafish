@@ -7,9 +7,13 @@ import { expeditionGoal,seafloorNotice } from './exploration-guide';
 import { mobileControlInstruction } from './control-instructions';
 
 export const explorationMarkup = `
-  <aside id="exploration-card" class="glass" aria-label="海域探索"><div class="exploration-heading"><div><small>正在探索</small><b id="zone-name">近岸淺海</b></div><span id="weather-label">晴天</span></div>
-  <svg id="depth-profile" viewBox="0 0 220 72" role="img" aria-label="海床剖面，西側淺棚，東側超深淵海溝"><defs><linearGradient id="ocean-depth-gradient" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#57978b"/><stop offset="1" stop-color="#182138"/></linearGradient></defs><rect width="220" height="72" rx="6" fill="url(#ocean-depth-gradient)"/><path id="seafloor-profile" fill="#8b9a8755" stroke="#b7cbb077" stroke-width="1"/><circle id="depth-position" r="3.5" fill="#e9f3b6" stroke="#183e3d" stroke-width="1.5"/></svg>
-  <div class="map-caption"><span>西 · 淺灘</span><span>東 · 超深淵海溝 →</span></div><small id="ocean-position"></small><p id="seafloor-note"></p><div class="expedition-goal"><small>這趟的下一步</small><b id="expedition-title"></b><span id="expedition-detail"></span></div></aside>
+  <details id="exploration-card" class="glass" aria-label="海域探索"><summary class="exploration-heading" title="海床地圖和探索目標">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+      <path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/>
+    </svg>
+    <b id="zone-name">近岸淺海</b><span id="weather-label">晴天</span></summary>
+  <svg id="depth-profile" viewBox="0 0 220 72" role="img" aria-label="海床剖面，西側淺棚，東側超深淵海溝"><defs><linearGradient id="ocean-depth-gradient" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#04bfe3"/><stop offset="1" stop-color="#091957"/></linearGradient></defs><rect width="220" height="72" rx="6" fill="url(#ocean-depth-gradient)"/><path id="seafloor-profile" fill="#08163eaa" stroke="#91fcff" stroke-width="1"/><circle id="depth-position" r="4" fill="#ffe44f" stroke="#fff" stroke-width="1.5"/></svg>
+  <div class="map-caption"><span>西 · 淺灘</span><span>東 · 超深淵海溝 →</span></div><small id="ocean-position"></small><p id="seafloor-note"></p><div class="expedition-goal"><small>這趟的下一步</small><b id="expedition-title"></b><span id="expedition-detail"></span></div></details>
   <div id="prey-hint" hidden role="status"><b id="prey-name"></b><span id="prey-advice"></span></div>`;
 
 const el = (id: string) => document.getElementById(id)!;

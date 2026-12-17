@@ -1,78 +1,259 @@
+import * as THREE from 'three';
 import './fish-selection.css';
 import { PLAYABLE_FISH, getPlayableFish, type PlayableFish } from '../shared/playable-fish';
-import { ProfileClient, type ProfileState } from './profile-client';
+import { PALETTE } from '../shared/types';
+import { createPlayableFish } from './player-fish-models';
+import type { ProfileClient, ProfileState } from './profile-client';
 
-export const fishSelectionDialogMarkup = `<dialog id="fish-selection-dialog" aria-labelledby="fish-selection-title"><button id="fish-selection-close" class="fish-modal-close" aria-label="關閉選魚視窗">×</button><div class="fish-selection-heading"><div><span class="dialog-eyebrow">YOUR NEXT ADVENTURE</span><h2 id="fish-selection-title">下一趟，你想當誰？</h2></div><div class="fish-wallet"><small>可用金幣</small><b>◈ <span id="selection-coins">—</span></b></div></div><p class="fish-selection-intro">每種魚都有自己的身手。用冒險賺到的金幣永久解鎖。</p><div id="selection-status" role="status" aria-live="polite"></div><button id="selection-retry" class="selection-retry" hidden>重新讀取紀錄</button><div id="fish-selection-grid"></div><div class="fish-selection-footer"><div><span id="selection-experience">累積經驗 —</span><small id="selection-storage-note">金幣與解鎖保存在這個海域伺服器。</small></div><button id="selection-confirm" class="primary-button" disabled>使用這條魚</button></div></dialog>`;
+export const fishSelectionDialogMarkup = `
+  <dialog id="fish-selection-dialog" aria-labelledby="fish-selection-title">
+    <div class="fish-selection-heading">
+      <h2 id="fish-selection-title">選擇魚種</h2>
+      <div class="fish-wallet">
+        <small>可用金幣</small>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" fill="#ffac18" stroke="#ffe964" stroke-width="2"/>
+          <path d="M12 5 17 12 12 19 7 12Z" fill="#ffec8c"/>
+        </svg>
+        <b id="selection-coins">—</b>
+      </div>
+      <button type="button" id="fish-selection-close" class="fish-modal-close" aria-label="關閉選魚視窗">×</button>
+    </div>
+    <div class="fish-selection-info">
+      <div id="selection-status" role="status" aria-live="polite"></div>
+      <button type="button" id="selection-retry" class="selection-retry" hidden>重新讀取紀錄</button>
+    </div>
+    <div id="fish-selection-grid" tabindex="0" role="region" aria-label="魚種能力比較"></div>
+    <div class="fish-selection-footer">
+      <div>
+        <span id="selection-experience">累積經驗 —</span>
+        <small id="selection-storage-note"></small>
+      </div>
+      <button type="button" id="selection-confirm" class="primary-button" disabled>使用這條魚</button>
+    </div>
+  </dialog>`;
+
 type Context = 'home' | 'death';
-type Options = {beforeOpen:()=>void;onClose:(context:Context,confirmed:boolean)=>void;onState:(state:ProfileState)=>void;onSelect:(species:string)=>void};
-const el=(id:string)=>document.getElementById(id)!;
-const percent=(multiplier:number)=>multiplier===1?'標準':`${multiplier>1?'+':''}${Math.round((multiplier-1)*100)}%`;
+type Options = {
+  beforeOpen: () => void;
+  onClose: (context: Context, confirmed: boolean) => void;
+  onState: (state: ProfileState) => void;
+  onSelect: (species: string) => void;
+};
+const el = (id: string) => document.getElementById(id)!;
 
-function illustration(id: string): string {
-  const bodies:Record<string,string>={
-    'sea-bass':'M29 52 Q43 24 83 31 Q102 34 116 49 L141 30 L134 53 L142 73 L114 60 Q66 87 29 52Z',
-    mackerel:'M25 52 Q57 32 106 43 L137 26 L129 52 L140 72 L106 62 Q56 76 25 52Z',
-    barracuda:'M17 51 L39 41 Q85 34 119 44 L147 28 L138 52 L149 71 L118 60 Q68 64 35 57Z',
-    'reef-shark':'M17 55 Q41 37 66 40 L78 16 L86 39 L118 45 L145 21 L135 52 L145 68 L117 60 L92 60 L86 78 L73 60 Q40 69 17 55Z',
-    grouper:'M26 56 Q24 27 62 27 Q102 20 115 46 L140 33 L136 58 L141 76 L112 65 Q62 94 26 56Z',
-  };
-  return `<svg viewBox="0 0 170 105" aria-hidden="true"><ellipse cx="83" cy="83" rx="49" ry="5" fill="#001e2530"/><path d="${bodies[id]}" fill="currentColor" stroke="#dceac366" stroke-width="1.5"/><path d="M49 59 Q75 70 106 54" fill="none" stroke="#f4eed66b" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="48" r="4" fill="#d9edcc"/><circle cx="39" cy="48" r="2.2" fill="#173b3e"/>${id==='mackerel'?'<path d="M67 39l5 14m7-14 6 13m6-12 6 12" stroke="#24485388" stroke-width="4"/>':id==='grouper'?'<g fill="#3b514777"><circle cx="68" cy="45" r="4"/><circle cx="87" cy="37" r="3"/><circle cx="87" cy="60" r="4"/><circle cx="59" cy="65" r="3"/></g>':''}</svg>`;
+// Species silhouettes stay visible if the device cannot allocate another WebGL context.
+const silhouettes: Record<string, string> = {
+  'sea-bass': 'M21 55Q30 33 62 29Q73 14 104 22L97 35L121 50Q132 47 150 33L144 53L151 74L121 58L92 71L80 80L70 75Q36 77 21 55Z',
+  mackerel: 'M13 52Q42 33 70 37L85 27L82 39L119 48L151 27L138 52L151 75L119 55Q59 76 13 52Z',
+  barracuda: 'M7 54L33 46L80 40L95 30L94 41L125 49L162 32L148 53L162 70L125 56L72 64L24 60Z',
+  'reef-shark': 'M8 55Q34 37 66 40L78 16L86 39L118 45L153 18L138 52L151 69L119 60L92 60L80 78L73 60Q40 69 8 55Z',
+  grouper: 'M20 55Q21 31 59 25L74 15Q102 17 120 40L119 48L143 34Q156 55 144 76L116 61Q86 87 51 79Q34 77 20 55Z',
+};
+function stat(label: string, value: number, lowerIsBetter = false) {
+  const change = Math.round((value - 1) * 100);
+  const trend = !change || label === '體型' ? '' : (change < 0) === lowerIsBetter ? 'better' : 'worse';
+  return `<div><dt>${label}</dt><dd class="${trend}">${change ? (change > 0 ? '+' : '') + change + '%' : '標準'}</dd></div>`;
 }
 function card(fish: PlayableFish): HTMLElement {
-  const article=document.createElement('article');article.className=`fish-select-card fish-${fish.id}`;article.dataset.species=fish.id;
-  article.innerHTML=`<div class="fish-card-visual">${illustration(fish.id)}<span class="fish-ownership"></span></div><h3>${fish.name}</h3><p>${fish.description}</p><dl><div><dt>游速</dt><dd>${percent(fish.speedMultiplier)}</dd></div><div><dt>咬力</dt><dd>${percent(fish.attackMultiplier)}</dd></div><div><dt>衝刺耗力</dt><dd>${percent(fish.boostCostMultiplier)}</dd></div><div><dt>體型</dt><dd>${percent(fish.sizeMultiplier)}</dd></div></dl><button type="button" class="fish-card-action"></button>`;
+  const article = document.createElement('article');
+  article.className = `fish-select-card fish-${fish.id}`;
+  article.dataset.species = fish.id;
+  article.innerHTML = `
+    <div class="fish-card-visual" aria-hidden="true">
+      <canvas width="360" height="200" hidden></canvas>
+      <svg viewBox="0 0 170 105"><path d="${silhouettes[fish.id]}" fill="currentColor"/></svg>
+    </div>
+    <div class="fish-card-heading">
+      <h3>${fish.name}</h3>
+      <span class="fish-ownership"></span>
+    </div>
+    <p id="fish-info-${fish.id}">${fish.description}</p>
+    <dl>
+      ${stat('游速', fish.speedMultiplier)}
+      ${stat('咬力', fish.attackMultiplier)}
+      ${stat('衝刺耗力', fish.boostCostMultiplier, true)}
+      ${stat('體型', fish.sizeMultiplier)}
+    </dl>
+    <button type="button" class="fish-card-action" aria-describedby="fish-info-${fish.id}"></button>`;
   return article;
 }
+
+/** One temporary renderer for the entire set. Only the 2D copies live with the cards. */
+function portraits(cards: Map<string, HTMLElement>): () => void {
+  const color = el('colors').querySelector<HTMLElement>('[aria-pressed="true"]')?.style.getPropertyValue('--fish-color') || PALETTE[0];
+  const queue = Array.from(cards, ([species, node]) => ({ species, canvas: node.querySelector('canvas')! }))
+    .filter(({ canvas }) => canvas.dataset.color !== color);
+  for (const { canvas } of queue) canvas.hidden = true;
+  let renderer: THREE.WebGLRenderer | undefined;
+  let frame = 0;
+  function release() {
+    cancelAnimationFrame(frame);
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+    renderer = undefined;
+  }
+  function next() {
+    const job = queue.shift();
+    if (!job) return release();
+    try {
+      if (!renderer) {
+        renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+        renderer.setSize(job.canvas.width, job.canvas.height, false);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+      }
+      const { canvas, species } = job;
+      const context = canvas.getContext('2d');
+      if (!context || renderer.getContext().isContextLost()) return release();
+      renderPortrait(renderer, species, color);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(renderer.domElement, 0, 0);
+      canvas.dataset.color = color;
+      canvas.hidden = false;
+    } catch {
+      // Portraits are optional. Never interrupt selection, purchases or respawning.
+      return release();
+    }
+    if (queue.length) frame = requestAnimationFrame(next);
+    else release();
+  }
+  if (queue.length) frame = requestAnimationFrame(next);
+  return release;
+}
+
+function renderPortrait(renderer: THREE.WebGLRenderer, species: string, color: string) {
+  const scene = new THREE.Scene();
+  const key = new THREE.DirectionalLight('#fff5de', 2.4);
+  const rim = new THREE.DirectionalLight('#71edff', 4.3);
+  key.position.set(-4, 6, 4);
+  rim.position.set(3, 5, -3);
+  const { group } = createPlayableFish(species, color, 'preview');
+  scene.add(group, new THREE.HemisphereLight('#ceefff', '#5887b0', 1.25), key, rim);
+  try {
+    group.rotation.set(.04, Math.PI + .32, .06, 'YXZ');
+    const bounds = new THREE.Box3().setFromObject(group, true);
+    const size = bounds.getSize(new THREE.Vector3());
+    bounds.getCenter(group.position).negate();
+    const aspect = renderer.domElement.width / renderer.domElement.height;
+    const h = Math.max(size.y, size.x / aspect) * .54;
+    const camera = new THREE.OrthographicCamera(-h * aspect, h * aspect, h, -h, .1, 20);
+    camera.position.z = 5;
+    renderer.render(scene, camera);
+  } finally {
+    const materials = new Set<THREE.Material>();
+    group.traverse(node => {
+      if (!(node instanceof THREE.Mesh)) return;
+      node.geometry.dispose();
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) materials.add(material);
+    });
+    materials.forEach(material => material.dispose());
+  }
+}
+
 export class FishSelection {
   private client: ProfileClient;
-  private unsubscribe: ()=>void = ()=>{};
+  private unsubscribe: () => void = () => {};
+  private cancelPortraits?: () => void;
   private context: Context = 'home';
   private confirmed = false;
   private notice = '';
-  private readonly cards = new Map<string,HTMLElement>();
+  private readonly cards = new Map<string, HTMLElement>();
   private readonly dialog = el('fish-selection-dialog') as HTMLDialogElement;
-  constructor(client:ProfileClient, private readonly options:Options) {
-    this.client=client;
-    for(const fish of PLAYABLE_FISH) {
-      const node=card(fish);this.cards.set(fish.id,node);el('fish-selection-grid').append(node);
-      node.querySelector('button')!.addEventListener('click',()=>{void this.choose(fish.id);});
+  constructor(client: ProfileClient, private readonly options: Options) {
+    this.client = client;
+    for (const fish of PLAYABLE_FISH) {
+      const node = card(fish);
+      this.cards.set(fish.id, node);
+      el('fish-selection-grid').append(node);
+      node.querySelector('button')!.addEventListener('click', () => { void this.choose(fish.id); });
     }
-    el('choose-fish').onclick=()=>this.open('home');
-    el('fish-selection-close').onclick=()=>this.dialog.close();
-    el('selection-confirm').onclick=()=>{if(!this.ready())return;this.confirmed=true;this.dialog.close();};
-    for(const id of ['profile-retry','selection-retry'])el(id).onclick=()=>{this.notice='';void this.client.load();};
-    this.dialog.addEventListener('close',()=>{const confirmed=this.confirmed;this.confirmed=false;this.options.onClose(this.context,confirmed);});
+    el('choose-fish').onclick = () => this.open('home');
+    el('fish-selection-close').onclick = () => this.dialog.close();
+    el('selection-confirm').onclick = () => {
+      if (!this.ready()) return;
+      this.confirmed = true;
+      this.dialog.close();
+    };
+    for (const id of ['profile-retry', 'selection-retry']) {
+      el(id).onclick = () => { this.notice = ''; void this.client.load(); };
+    }
+    this.dialog.addEventListener('close', () => {
+      this.cancelPortraits?.();
+      const confirmed = this.confirmed;
+      this.confirmed = false;
+      this.options.onClose(this.context, confirmed);
+    });
     this.bind(client);
   }
-  bind(client:ProfileClient): void {this.unsubscribe();this.client=client;this.notice='';this.unsubscribe=client.subscribe(state=>{this.render(state);this.options.onState(state);this.options.onSelect(state.selected);});}
-  open(context:Context): void {this.context=context;this.confirmed=false;this.options.beforeOpen();this.render(this.client.getState());if(!this.dialog.open)this.dialog.showModal();}
-  private ready(): boolean {const state=this.client.getState();return state.status==='ready'&&!state.busySpecies&&!!state.profile?.unlockedSpecies.includes(state.selected);}
-  private async choose(species:string): Promise<void> {
-    const client=this.client,state=client.getState();if(state.status!=='ready'||state.busySpecies)return;
-    if(state.profile?.unlockedSpecies.includes(species)) {this.notice='';client.select(species);return;}
-    this.notice='';
-    const success=await client.unlock(species);if(client!==this.client)return;
-    if(success) {client.select(species);this.notice=`已永久解鎖${getPlayableFish(species)?.name??'新魚種'}，這次就用牠出發。`;this.render(client.getState());}
+  bind(client: ProfileClient): void {
+    this.unsubscribe();
+    this.client = client;
+    this.notice = '';
+    this.unsubscribe = client.subscribe(state => {
+      this.render(state);
+      this.options.onState(state);
+      this.options.onSelect(state.selected);
+    });
   }
-  private render(state:Readonly<ProfileState>): void {
-    const loaded=state.status==='ready',profile=state.profile,selected=getPlayableFish(state.selected);
-    el('selected-fish-name').textContent=loaded?(selected?.name??'請選魚種'):state.status==='error'?'紀錄尚未讀取':'正在讀取…';
-    for(const id of ['landing-coins','selection-coins'])el(id).textContent=loaded?String(profile?.coins??0):'—';
-    el('profile-status-text').textContent=state.error||(!loaded?'正在讀取你的海洋紀錄…':state.busySpecies?'正在確認永久解鎖…':`累積 ${profile?.lifetimeXp??0} 經驗 · 解鎖魚種不會因死亡消失`);
-    el('profile-status').classList.toggle('failed',!!state.error);el('profile-retry').hidden=state.status!=='error';
-    el('selection-status').textContent=state.error||this.notice||(!loaded?'正在讀取金幣與魚種…':state.busySpecies?'正在確認解鎖，請稍候。':'兩種魚可直接選用；金幣不夠時，先出海累積。');
-    el('selection-status').classList.toggle('failed',!!state.error);el('selection-retry').hidden=state.status!=='error';
-    el('selection-experience').textContent=`累積經驗 ${loaded?profile?.lifetimeXp??0:'—'}`;
-    el('selection-storage-note').textContent=state.storageWarning?'此瀏覽器無法保存識別，關閉後可能無法取回紀錄。':document.body.classList.contains('solo')?'單人金幣與解鎖保存在此瀏覽器，與多人進度分開。':'金幣與解鎖保存在這個海域伺服器。';
-    for(const fish of PLAYABLE_FISH) {
-      const node=this.cards.get(fish.id)!,owned=loaded&&!!profile?.unlockedSpecies.includes(fish.id),chosen=owned&&state.selected===fish.id,busy=state.busySpecies===fish.id;
-      node.classList.toggle('selected',chosen);node.classList.toggle('locked',loaded&&!owned);
-      node.querySelector('.fish-ownership')!.textContent=!loaded?'讀取中':chosen?'✓ 目前所選':owned?fish.cost===0?'免費魚種':'已永久解鎖':`◈ ${fish.cost}`;
-      const button=node.querySelector('button')!;
-      button.disabled=!loaded||!!state.busySpecies||chosen||(!owned&&(profile?.coins??0)<fish.cost);
-      button.textContent=busy?'正在解鎖…':!loaded?'等待讀取':chosen?'已選擇':owned?'選擇這條魚':(profile?.coins??0)<fish.cost?`還差 ${fish.cost-(profile?.coins??0)} 金幣`:`◈ ${fish.cost} 永久解鎖`;
-      button.setAttribute('aria-label',`${fish.name}：${button.textContent}`);
+  open(context: Context): void {
+    this.context = context;
+    this.confirmed = false;
+    this.options.beforeOpen();
+    this.render(this.client.getState());
+    if (!this.dialog.open) {
+      this.dialog.showModal();
+      el('fish-selection-grid').scrollTop = 0;
+      this.cancelPortraits = portraits(this.cards);
     }
-    const confirm=el('selection-confirm') as HTMLButtonElement;confirm.disabled=!this.ready();confirm.textContent=this.context==='death'?`以${selected?.name??'這條魚'}重生`:`使用${selected?.name??'這條魚'}`;
+  }
+  private ready(): boolean {
+    const state = this.client.getState();
+    return state.status === 'ready' && !state.busySpecies && !!state.profile?.unlockedSpecies.includes(state.selected);
+  }
+  private async choose(species: string): Promise<void> {
+    const client = this.client, state = client.getState();
+    if (state.status !== 'ready' || state.busySpecies) return;
+    this.notice = '';
+    if (state.profile?.unlockedSpecies.includes(species)) {
+      client.select(species);
+      return;
+    }
+    const success = await client.unlock(species);
+    if (client !== this.client) return;
+    if (success) {
+      client.select(species);
+      this.notice = `已永久解鎖${getPlayableFish(species)?.name ?? '新魚種'}，這次就用牠出發。`;
+      this.render(client.getState());
+    }
+  }
+  private render(state: Readonly<ProfileState>): void {
+    const loaded = state.status === 'ready', profile = state.profile, selected = getPlayableFish(state.selected);
+    el('selected-fish-name').textContent = loaded ? (selected?.name ?? '請選魚種') : state.status === 'error' ? '紀錄尚未讀取' : '正在讀取…';
+    for (const id of ['landing-coins', 'selection-coins']) el(id).textContent = loaded ? String(profile?.coins ?? 0) : '—';
+    el('profile-status-text').textContent = state.error || (!loaded ? '正在讀取你的海洋紀錄…' : state.busySpecies ? '正在確認永久解鎖…' : `累積 ${profile?.lifetimeXp ?? 0} 經驗 · 解鎖魚種不會因死亡消失`);
+    el('profile-status').classList.toggle('failed', !!state.error);
+    el('profile-retry').hidden = state.status !== 'error';
+    el('selection-status').textContent = state.error || this.notice || (!loaded ? '正在讀取金幣與魚種…' : state.busySpecies ? '正在確認解鎖，請稍候。' : '各項數值與海鱸相比。用金幣可永久解鎖魚種。');
+    el('selection-status').classList.toggle('failed', !!state.error);
+    el('selection-retry').hidden = state.status !== 'error';
+    el('selection-experience').textContent = `累積經驗 ${loaded ? profile?.lifetimeXp ?? 0 : '—'}`;
+    el('selection-storage-note').textContent = state.storageWarning ? '此瀏覽器無法保存識別，關閉後可能無法取回紀錄。' : document.body.classList.contains('solo') ? '單人進度存在此瀏覽器，與多人進度分開。' : '金幣與解鎖保存在這個海域伺服器。';
+    for (const fish of PLAYABLE_FISH) {
+      const node = this.cards.get(fish.id)!;
+      const owned = loaded && !!profile?.unlockedSpecies.includes(fish.id);
+      const chosen = owned && state.selected === fish.id;
+      const remaining = fish.cost - (profile?.coins ?? 0);
+      node.classList.toggle('selected', chosen);
+      node.classList.toggle('locked', loaded && !owned);
+      node.querySelector('.fish-ownership')!.textContent = !loaded ? '讀取中' : chosen ? '✓ 已選' : owned ? (fish.cost === 0 ? '免費' : '已解鎖') : `◈ ${fish.cost}`;
+      const button = node.querySelector('button')!;
+      button.disabled = !loaded || !!state.busySpecies || chosen || (!owned && remaining > 0);
+      button.textContent = state.busySpecies === fish.id ? '正在解鎖…' : !loaded ? '等待讀取' : chosen ? '已選擇' : owned ? '選擇這條魚' : remaining > 0 ? `還差 ${remaining} 金幣` : `◈ ${fish.cost} 永久解鎖`;
+      button.setAttribute('aria-label', `${fish.name}：${button.textContent}`);
+    }
+    const confirm = el('selection-confirm') as HTMLButtonElement;
+    confirm.disabled = !this.ready();
+    confirm.textContent = this.context === 'death' ? `以${selected?.name ?? '這條魚'}重生` : `使用${selected?.name ?? '這條魚'}`;
   }
 }

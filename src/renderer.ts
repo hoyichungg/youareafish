@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { depthToMeters, getSpecies, seafloorDepth } from '../shared/ecology';
-import { createOceanTerrain, NURSERY_SCENE_ANCHOR } from './ocean-terrain';
+import { createOceanTerrain, NURSERY_SCENE_ANCHOR, type ReefFootprint } from './ocean-terrain';
+import { createCoralGarden } from './reef-garden';
+import { createReefKelp } from './reef-kelp';
 import { MarineSpeciesRenderer } from './species-renderer';
 import { createBasicFish } from './basic-fish-model';
 import { WoundRenderer } from './wound-renderer';
@@ -77,6 +78,7 @@ export class OceanRenderer {
   private readonly hazardModels = new Map<string, HazardModel>();
   private readonly fishingEffects = new Map<string, FishingEffect>();
   private readonly lastFishingResults = new Map<string, number>();
+  private readonly gardens: THREE.Group[] = [];
   private readonly plants: THREE.Group[] = [];
   private readonly vegetation = new VegetationOcclusion();
   private readonly lookAt = new THREE.Vector3(NURSERY_SCENE_ANCHOR.x, 270, NURSERY_SCENE_ANCHOR.z);
@@ -95,9 +97,9 @@ export class OceanRenderer {
   private readonly npcHunts: NpcHuntRenderer;
   private surfaceViewBlend=0;
   private readonly surfaceViewTarget=new THREE.Vector3();
-  private readonly hemisphere = new THREE.HemisphereLight('#c6efdf', '#19414c', 2.1);
-  private readonly sunLight = new THREE.DirectionalLight('#ffefd0', 3.6);
-  private readonly fillLight = new THREE.DirectionalLight('#5fceda', 1.6);
+  private readonly hemisphere = new THREE.HemisphereLight('#d3f6ff', '#332674', 2.1);
+  private readonly sunLight = new THREE.DirectionalLight('#fff1cd', 3.6);
+  private readonly fillLight = new THREE.DirectionalLight('#4bdcff', 1.6);
   private readonly viewLight = new THREE.PointLight('#a9c4d1', 22000, 1400, 2);
   private readonly forwardViewLight = new THREE.PointLight('#98becb', 0, 1000, 2);
   private readonly rain: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
@@ -115,7 +117,7 @@ export class OceanRenderer {
   private snapCamera = false;
   private chaseHeading = 0;
   private damageUntil = 0;
-  private readonly baseFog = new THREE.Color('#07353e');
+  private readonly baseFog = new THREE.Color('#053b75');
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderProfile = oceanRenderProfile(window.devicePixelRatio, window.matchMedia('(pointer: coarse)').matches);
@@ -130,10 +132,10 @@ export class OceanRenderer {
     this.sunLight.position.set(-350, 1400, 550); this.fillLight.position.set(600, 440, -600);
     this.scene.add(this.hemisphere, this.sunLight, this.fillLight, this.viewLight, this.forwardViewLight);
     this.createEnvironment();
-    this.surface = this.createSeaSurface(); this.scene.add(this.surface, this.sky);
-    this.createSky();
     this.particles = createReefParticles(this.renderProfile.particleCount, WATER_TOP);
     this.reef = new ReefLight(this.environment, this.particles, WATER_TOP);
+    this.surface = this.createSeaSurface(); this.scene.add(this.surface, this.sky);
+    this.createSky();
     this.scene.add(this.particles);
     this.marineLife = new MarineSpeciesRenderer(this.actors);
     this.wounds = new WoundRenderer(this.actors);
@@ -223,6 +225,8 @@ export class OceanRenderer {
     this.updateEnvironment(time, dt);
     const playerModel = this.playerId ? this.fishModels.get(this.playerId) : undefined;
     this.wake.update(me, playerModel?.group, time, this.renderer.getPixelRatio());
+    // Cull only beyond full fog extinction. Vegetation fades on the camera ray as before.
+    for (const garden of this.gardens) garden.visible = garden.position.distanceToSquared(this.camera.position) < 3800 ** 2;
     this.vegetation.update(this.camera.position,playerModel?.group.position,playerModel?.group.scale.x??16,dt);
     const fog = this.scene.fog as THREE.FogExp2;
     if (this.damageUntil > now) fog.color.lerp(new THREE.Color('#934e4a'), (this.damageUntil - now) / 600 * .45);
@@ -281,24 +285,43 @@ export class OceanRenderer {
   }
 
   private createEnvironment(): void {
-    this.terrainTiles.push(...createOceanTerrain());
-    this.environment.add(...this.terrainTiles);
-    const rockGeometry = new THREE.IcosahedronGeometry(1, 1), rockMaterial = this.material('#49665e', .96);
+    const roots: ReefFootprint[] = [];
+    const rockGeometry = new THREE.IcosahedronGeometry(1, 1), rockMaterial = this.material('#425987', .96);
     const stones = new THREE.InstancedMesh(rockGeometry, rockMaterial, 420);
     const transform = new THREE.Object3D();
-    for (let i = 0; i < 420; i++) {
-      const x = rnd(i + 20) * (i < 70 ? 3200 : WORLD.width), y = rnd(i + 40) * (i < 70 ? 2100 : WORLD.height), depth = seafloorDepth(x, y);
+    for (let i = 0; i < stones.count; i++) {
+      const x = rnd(i + 20) * (i < 70 ? 3200 : WORLD.width), y = rnd(i + 40) * (i < 70 ? 2100 : WORLD.height);
       const radius = 14 + rnd(i + 100) * 42;
-      // Low outcrops are permanent terrain decoration, independent of edible objects.
-      transform.position.set(x - WORLD.width / 2, WATER_TOP - depth - 4, y - WORLD.height / 2);
-      transform.scale.set(radius, 6 + rnd(i + 120) * 6, radius * .8); transform.rotation.set(0, rnd(i) * Math.PI, 0); transform.updateMatrix(); stones.setMatrixAt(i, transform.matrix);
-      if (depthToMeters(depth) < 60 && i % 2 === 0) this.createCoral(x - WORLD.width / 2 + 8, WATER_TOP - seafloorDepth(x + 8, y), y - WORLD.height / 2, i);
+      transform.position.set(x - WORLD.width / 2, WATER_TOP - seafloorDepth(x, y) - 4, y - WORLD.height / 2);
+      transform.scale.set(radius, 6 + rnd(i + 120) * 6, radius * .8);
+      transform.rotation.set(0, rnd(i) * Math.PI, 0);
+      transform.updateMatrix();
+      stones.setMatrixAt(i, transform.matrix);
+      roots.push({ x, y, radius: radius + 40 });
     }
     this.environment.add(stones);
-    for (let i = 0; i < 120; i++) {
-      const x = 70 + rnd(i + 220) * (i < 36 ? 1010 : 1900), y = 50 + rnd(i + 250) * (i < 36 ? 2000 : WORLD.height - 100), depth = seafloorDepth(x, y);
-      if (depthToMeters(depth) < 60) this.createKelp(x - WORLD.width / 2, WATER_TOP - depth, y - WORLD.height / 2, i);
+    const plant = (group: THREE.Group, x: number, y: number, radius: number) => {
+      group.position.set(x - WORLD.width / 2, WATER_TOP - seafloorDepth(x, y), y - WORLD.height / 2);
+      this.environment.add(group);
+      this.gardens.push(group);
+      this.vegetation.register(group);
+      roots.push({ x, y, radius });
+    };
+    // Cluster along the shallow shelf. Stagger the nursery outcrops to leave sandy lanes.
+    for (let i = 0; i < 72; i++) {
+      const x = i < 36 ? (i % 6 + .22 + rnd(i + 1400) * .56) * 390 : 90 + rnd(i + 1400) * 2100;
+      const y = i < 36 ? (Math.floor(i / 6) + .18 + rnd(i + 1700) * .64) * 365 : 2190 + rnd(i + 1700) * (WORLD.height - 2300);
+      if (depthToMeters(seafloorDepth(x, y)) < 60) plant(createCoralGarden(i), x, y, 152);
     }
+    for (let i = 0; i < 120; i++) {
+      const x = 70 + rnd(i + 220) * (i < 36 ? 1560 : 1900);
+      const y = 50 + rnd(i + 250) * (i < 36 ? 2000 : WORLD.height - 100);
+      const kelp = createReefKelp(i);
+      plant(kelp, x, y, 98);
+      this.plants.push(kelp);
+    }
+    this.terrainTiles.push(...createOceanTerrain(roots));
+    this.environment.add(...this.terrainTiles);
   }
 
   private createSeaSurface(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
@@ -306,7 +329,7 @@ export class OceanRenderer {
     const geometry = new THREE.PlaneGeometry(22000, 22000, segments, segments); geometry.rotateX(-Math.PI / 2);
     const material = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uTime: { value: 0 }, uAbove: { value: 0 }, uStorm: { value: 0 }, uDaylight: { value: 1 }, uFogColor: { value: this.baseFog.clone() } },
+      uniforms: { uTime: { value: 0 }, uAbove: { value: 0 }, uStorm: { value: 0 }, uDaylight: { value: 1 }, uFogColor: { value: this.baseFog.clone() }, reefPattern: this.reef.pattern, reefSun: this.reef.sunlight },
       vertexShader: `
         uniform float uTime; uniform float uStorm;
         varying vec3 vWorld; varying vec3 vNormal; varying float vWave;
@@ -325,22 +348,36 @@ export class OceanRenderer {
       `,
       fragmentShader: `
         uniform float uTime; uniform float uAbove; uniform float uStorm; uniform float uDaylight; uniform vec3 uFogColor;
+        uniform sampler2D reefPattern;
+        uniform float reefSun;
         varying vec3 vWorld; varying vec3 vNormal; varying float vWave;
         void main() {
           vec3 view = normalize(cameraPosition - vWorld);
-          float fresnel = pow(1.0 - abs(dot(normalize(vNormal), view)), 3.0);
-          float ripple = sin(vWorld.x * 0.05 + vWorld.z * 0.019 + uTime * 1.4) * 0.5 + 0.5;
-          float crest = smoothstep(1.9, 2.8, vWave) * smoothstep(0.55, 0.95, ripple);
+          // Two scales of the same current field that refracts onto the floor.
+          vec2 uv = vWorld.xz / vec2(460.0, 280.0);
+          vec2 flow = texture2D(reefPattern, uv + uTime * vec2(0.035, -0.022)).gb - 0.5;
+          vec3 detail = texture2D(reefPattern, uv * 2.2 - 0.1 * flow.yx - uTime * vec2(0.021, 0.014)).rgb;
+          vec2 slope = flow + 0.44 * (detail.gb - 0.5);
+          vec3 n = normalize(vNormal + vec3(slope.x, 0.0, slope.y) * (0.34 + uStorm * 0.32));
+          float fresnel = pow(1.0 - abs(dot(n, view)), 3.0);
+          float crest = smoothstep(1.3, 2.8, vWave) * smoothstep(0.14, 0.48, slope.x);
           vec3 light = normalize(vec3(-0.35, 0.85, 0.4));
-          float glitter = pow(max(dot(reflect(-light, normalize(vNormal)), view), 0.0), 95.0);
-          vec3 water = mix(vec3(0.018, 0.16, 0.21), vec3(0.11, 0.39, 0.43), fresnel * 0.7 + ripple * 0.08);
-          water = mix(water, vec3(0.82, 0.94, 0.86), crest * 0.65);
-          water += vec3(0.9, 0.84, 0.63) * glitter * 0.55 * uAbove * uDaylight * (1.0 - uStorm * 0.8);
-          water *= mix(0.25, 1.0, uDaylight) * (1.0 - uStorm * 0.2);
-          float fog = 1.0 - exp(-length(vWorld - cameraPosition) * mix(0.00045, 0.00016, uAbove));
-          water = mix(water, uFogColor, clamp(fog, 0.0, 0.92));
-          float alpha = mix(0.14, 0.58, uAbove) + fresnel * 0.23 + crest * 0.15;
-          gl_FragColor = vec4(water, clamp(alpha, 0.1, 0.85));
+          float glitter = pow(max(dot(reflect(-light, n), view), 0.0), 95.0);
+          float distanceToEye = length(vWorld - cameraPosition);
+          float clarity = 1.0 - smoothstep(340.0, 2700.0, distanceToEye);
+          // Broad blue reflection bands broken up by short, bright streaks.
+          float flash = smoothstep(0.26, 0.48, slope.y + detail.r * 0.28) * clarity;
+          vec3 ocean = mix(vec3(0.004, 0.065, 0.26), vec3(0.005, 0.62, 0.74), 0.2 + 0.58 * fresnel + 0.24 * slope.x);
+          ocean += vec3(0.9, 1.0, 0.96) * (0.78 * crest + 0.34 * flash + 1.5 * glitter);
+          ocean *= mix(0.09, 1.0, uDaylight) * (1.0 - uStorm * 0.53);
+          vec3 under = mix(vec3(0.003, 0.16, 0.48), vec3(0.14, 0.97, 1.0), 0.5 + 0.65 * slope.y);
+          under += vec3(0.83, 1.0, 0.92) * flash;
+          under *= 0.035 + reefSun;
+          vec3 water = mix(under, ocean, uAbove);
+          float fog = 1.0 - exp(-distanceToEye * mix(0.00068, 0.00016, uAbove));
+          water = mix(water, uFogColor, fog);
+          float alpha = mix(0.16 + 0.34 * reefSun, 0.56 + fresnel * 0.24, uAbove);
+          gl_FragColor = vec4(water, min(0.92, alpha + 0.28 * flash + 0.12 * crest));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -365,46 +402,6 @@ export class OceanRenderer {
       for (let j = 0; j < 3; j++) { const part = this.mesh(new THREE.SphereGeometry(1, 9, 7), cloudMaterial, cloud, (j - 1) * 230, Math.sin(j) * 50, 0); part.scale.set(310, 75, 160); }
       cloud.name = 'cloud'; this.sky.add(cloud);
     }
-  }
-
-  private createKelp(x: number, y: number, z: number, seed: number): void {
-    const group = new THREE.Group(); group.position.set(x, y, z); this.environment.add(group); this.plants.push(group);
-    const mat = this.material(seed % 2 ? '#3c927b' : '#246e66', .8);
-    for (let j = 0; j < 3; j++) {
-      const h = 90 + rnd(seed * 8 + j) * 160;
-      const dx = (j - 1) * 22;
-      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(dx, 0, 0), new THREE.Vector3(dx - 10, h * .4, 5), new THREE.Vector3(dx + 14, h * .8, -4), new THREE.Vector3(dx + 9, h, 0)]);
-      this.mesh(new THREE.TubeGeometry(curve, 9, 2.3, 4, false), mat, group);
-      for (let k = 1; k < 6; k++) {
-        const direction = k % 2 ? 1 : -1;
-        const leaf = this.mesh(new THREE.SphereGeometry(1, 7, 5), mat, group, dx + direction * 11, h * k / 6, 0);
-        leaf.scale.set(11, 30, 3); leaf.rotation.z = direction * -.7; leaf.rotation.y = rnd(seed + k) * .6;
-      }
-    }
-    this.batchStaticMeshes(group);
-    this.vegetation.register(group);
-  }
-
-  private createCoral(x: number, y: number, z: number, seed: number): void {
-    const group = new THREE.Group(); group.position.set(x, y, z); this.environment.add(group);
-    const color = ['#db9b84', '#be7d89', '#caab8e', '#a69cc6'][seed % 4];
-    const material = this.material(color, .85);
-    const tipMaterial = this.material(new THREE.Color(color).lerp(new THREE.Color('#f6d6b5'), .25).getHex(), .8);
-    const branch = (a: THREE.Vector3, b: THREE.Vector3, radius: number) => {
-      const delta = b.clone().sub(a);
-      const node = this.mesh(new THREE.CylinderGeometry(radius * .65, radius, delta.length(), 6), material, group);
-      node.position.copy(a).add(b).multiplyScalar(.5); node.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-      this.mesh(new THREE.SphereGeometry(radius * .7, 6, 5), tipMaterial, group, b.x, b.y, b.z);
-    };
-    const size = 50 + rnd(seed * 11) * 80;
-    for (let j = 0; j < 4; j++) {
-      const mid = new THREE.Vector3((j - 1.5) * size * .23, size * (.3 + rnd(seed + j) * .2), Math.sin(j * 2) * size * .17);
-      const tip = new THREE.Vector3(mid.x * 1.5, size * (.6 + rnd(seed * 4 + j) * .4), mid.z * 1.5);
-      branch(new THREE.Vector3(0, 0, 0), mid, 7); branch(mid, tip, 5);
-      branch(mid, new THREE.Vector3(mid.x + (j % 2 ? 1 : -1) * size * .26, mid.y + size * .24, mid.z + 8), 3.5);
-    }
-    this.batchStaticMeshes(group);
-    this.vegetation.register(group);
   }
 
   private createRain(): THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> {
@@ -438,10 +435,10 @@ export class OceanRenderer {
     for(const light of [this.viewLight,this.forwardViewLight])light.position.y=Math.max(light.position.y,WATER_TOP-seafloorDepth(light.position.x+WORLD.width/2,light.position.z+WORLD.height/2)+60);
     this.viewLight.color.set('#b1d0d1').lerp(new THREE.Color('#b6cad8'),visibility.adaptation);
     const fog = this.scene.fog as THREE.FogExp2;
-    const waterColor = new THREE.Color('#0a3d43').lerp(new THREE.Color('#092b40'), Math.min(1, meters / 200));
-    if (meters > 200) waterColor.lerp(new THREE.Color('#061321'), Math.min(1, (meters - 200) / 950));
-    waterColor.lerp(new THREE.Color('#071323'), (1 - daylight) * transmission * .82);
-    const skyColor = new THREE.Color('#091522').lerp(new THREE.Color('#91bdc9'), daylight).lerp(new THREE.Color('#617986'), clouds * daylight * .75);
+    const waterColor = new THREE.Color('#035893').lerp(new THREE.Color('#0c2964'), Math.min(1, meters / 200));
+    if (meters > 200) waterColor.lerp(new THREE.Color('#080d25'), Math.min(1, (meters - 200) / 950));
+    waterColor.lerp(new THREE.Color('#0c1643'), (1 - daylight) * transmission * .82);
+    const skyColor = new THREE.Color('#141d45').lerp(new THREE.Color('#70c9f6'), daylight).lerp(new THREE.Color('#617986'), clouds * daylight * .75);
     if (this.snapshot?.emergency) skyColor.lerp(new THREE.Color('#a37772'), .2);
     const aboveWater = THREE.MathUtils.smoothstep(this.camera.position.y, WATER_TOP - 2, WATER_TOP + 6);
     fog.color.copy(waterColor).lerp(skyColor, aboveWater);
@@ -464,7 +461,7 @@ export class OceanRenderer {
     this.reef.update(time, this.camera, fog, daylight, clouds, meters, aboveWater);
     this.surface.material.uniforms.uFogColor.value.copy(fog.color);
     for (let i = 0; i < this.plants.length; i++) this.plants[i].rotation.z = Math.sin(time * (.7 + this.weatherStrength * .5) + i * 2.3) * (.065 + this.weatherStrength * .045);
-    this.particles.material.uniforms.uFogColor.value.copy(fog.color); this.particles.material.uniforms.uOpacity.value = darkOcean ? .31 : .2;
+    this.particles.material.uniforms.uFogColor.value.copy(fog.color); this.particles.material.uniforms.uOpacity.value = darkOcean ? .31 : .42;
     this.rain.visible = this.weatherStrength > .03 && aboveWater > .01;
     if (this.rain.visible) {
       const positions = this.rain.geometry.getAttribute('position'), wind = weather?.direction ?? { x: 1, y: .3 };
@@ -499,7 +496,7 @@ export class OceanRenderer {
         model.group.position.copy(toWorld(entity)); this.fishModels.set(entity.id, model); this.actors.add(model.group);
         if (isPlayer) {
           const label = document.createElement('div'); label.textContent = entity.name + (entity.id === this.playerId ? ' · 你' : '');
-          Object.assign(label.style, { position: 'absolute', left: '0', top: '0', color: entity.id === this.playerId ? '#eef1df' : '#bbd8cf', fontSize: '11px', fontFamily: 'sans-serif', fontWeight: entity.id === this.playerId ? '600' : '400', textShadow: '0 2px 5px #062c34', whiteSpace: 'nowrap', willChange: 'transform' });
+          label.className = entity.id === this.playerId ? 'swimmer-label self' : 'swimmer-label';
           this.labels.append(label); model.name = label;
           const ring = new THREE.Mesh(new THREE.TorusGeometry(1.55, .022, 5, 48), new THREE.MeshBasicMaterial({ color: '#bde6d1', transparent: true, opacity: .48, depthWrite: false }));
           ring.rotation.y = Math.PI / 2; model.group.add(ring); model.ring = ring;
@@ -1105,27 +1102,6 @@ export class OceanRenderer {
   private removeModel(model: FishModel): void {
     this.actors.remove(model.group); model.name?.remove(); this.disposeObject(model.group);
     if (model.waterTrail) { this.actors.remove(model.waterTrail); this.disposeObject(model.waterTrail); }
-  }
-
-  private batchStaticMeshes(group: THREE.Group): void {
-    // One draw call per material keeps dense procedural vegetation inexpensive.
-    const batches = new Map<THREE.Material, { meshes: THREE.Mesh[]; geometries: THREE.BufferGeometry[] }>();
-    for (const child of [...group.children]) {
-      if (!(child instanceof THREE.Mesh) || Array.isArray(child.material)) continue;
-      child.updateMatrix();
-      let batch = batches.get(child.material);
-      if (!batch) { batch = { meshes: [], geometries: [] }; batches.set(child.material, batch); }
-      batch.meshes.push(child);
-      batch.geometries.push(child.geometry.clone().applyMatrix4(child.matrix));
-    }
-    for (const [material, batch] of batches) {
-      const merged = mergeGeometries(batch.geometries, false);
-      if (merged) {
-        for (const mesh of batch.meshes) { group.remove(mesh); mesh.geometry.dispose(); }
-        group.add(new THREE.Mesh(merged, material));
-      }
-      for (const geometry of batch.geometries) geometry.dispose();
-    }
   }
 
   private disposeObject(object: THREE.Object3D): void {

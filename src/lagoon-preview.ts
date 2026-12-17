@@ -22,11 +22,11 @@ export class LagoonPreview {
 
   constructor(private readonly disposeObject: (object: THREE.Object3D) => void) {
     this.camera.position.z = 3000;
-    const key = new THREE.DirectionalLight('#f4fbff',2.15);
+    const key = new THREE.DirectionalLight('#fff5e9',2.5);
     key.position.set(-4,6,4);
-    const rim = new THREE.DirectionalLight('#5fefff',4.3);
+    const rim = new THREE.DirectionalLight('#a3f7ff',5.4);
     rim.position.set(3,5,-3);
-    this.scene.add(new THREE.HemisphereLight('#ceefff','#5887b0',1.25), key, rim);
+    this.scene.add(new THREE.HemisphereLight('#fff5cf','#a2d4ff',1.8), key, rim);
     const options = { signal: this.events.signal };
     this.stage.addEventListener('pointerdown', e => {
       if (e.button !== 0 || this.drag || (e.target as Element).closest('button')) return;
@@ -73,14 +73,16 @@ export class LagoonPreview {
     const t = this.reduced.matches ? 0 : time;
     const entry = this.reduced.matches ? 0 : Math.exp(-Math.max(0,time-this.entered)*6);
     this.yaw += (this.turn-this.yaw)*(1-Math.exp(-dt*(this.drag ? 23 : 5)));
-    const yaw = Math.PI+.43+Math.cos(t*.81)*.075+this.yaw;
-    const width = Math.max(rect.width - (rect.width > 400 ? 112 : 96), 50);
+    const yaw = Math.PI+.47+Math.cos(t*.81)*.085+this.yaw;
+    const width = Math.max(rect.width - (rect.width > 400 ? 96 : 72), 50);
     // Leave vertical room for tail movement as the fish rolls in a short viewport.
     const scale = Math.min(width/this.size.x, rect.height*.92/(this.size.y + .085*this.size.x))*(1-entry*.12);
     group.scale.setScalar(scale);
-    group.rotation.set(.04*Math.sin(t*.7),yaw,.045+Math.sin(t*.98)*.035,'YXZ');
-    group.position.set(rect.left+rect.width/2 - Math.cos(yaw)*this.center.x*scale + scale*(.045*Math.sin(t*.92)+entry*.28),
-      -rect.top-rect.height/2 + scale*(.043*Math.sin(t*1.45)-this.center.y),0);
+    group.rotation.set(.12+.055*Math.sin(t*.7),yaw,.072+Math.sin(t*.98)*.04,'YXZ');
+    // Rotate the bounds centre with the rig so banking doesn't push the tail offscreen.
+    group.position.copy(this.center).applyQuaternion(group.quaternion).multiplyScalar(-scale);
+    group.position.x += rect.left + rect.width/2 + scale*(.045*Math.sin(t*.92) + entry*.28);
+    group.position.y += -rect.top - rect.height/2 + scale*.043*Math.sin(t*1.45);
     if ('deform' in this.rig) {
       const pose=this.motion.update({id:'preview',species:this.species,size:20,x:1000+t*80,y:1000,depth:260,angle:0},t,this.reduced.matches?0:dt);
       animateSharkRig(this.rig as PlayableFishRig & SharkAnimationRig,pose);

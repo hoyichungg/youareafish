@@ -15,37 +15,33 @@ const paths = {
   user: '<circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1.5a7.5 6 0 0 1 15 0V21"/>',
   friends:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7m1.5 3q4 1 4 5.5"/>',
   join:'<path d="M14 4h5q2 0 2 2v12q0 2-2 2h-5M3 12h12m-5-5 5 5-5 5"/>',
-  left:'<path stroke-width="2.6" d="m15 6-6 6 6 6"/>',
-  right:'<path stroke-width="2.6" d="m9 6 6 6-6 6"/>',
+  left:'<path fill="currentColor" stroke-width="3" d="M16 3 5 12l11 9-2-9z"/>',
+  right:'<path fill="currentColor" stroke-width="3" d="m8 3 11 9-11 9 2-9z"/>',
+  rotate:'<path d="M4 10c4-3 17-2.5 17 2s-14 5-18 1m4 0-4-1-1 4"/>',
   switch:'<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
   dive:'<path fill="currentColor" stroke-width="1" d="M5 5.5Q5 2 8 3.8l12 6.4q3 1.8 0 3.6L8 20.2q-3 1.8-3-1.7Z"/>',
   trophy:'<path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v5m-4 1h8"/>',
-  coin:'<circle cx="12" cy="12" r="10" fill="#ffb423" stroke="#ffda62"/><path d="m12 5 5 7-5 7-5-7z" fill="#ffeb90" stroke="none"/>',
+  coin:'<circle cx="12" cy="13" r="10" fill="#ef7711" stroke="#713700"/><circle cx="12" cy="11" r="9.5" fill="#ffab08" stroke="#ffe859" stroke-width="2.5"/><path d="m12 4 5 7-5 7-5-7z" fill="#ffe732" stroke="#fff7ab" stroke-width=".9"/><path d="M4.8 6.5 7 4.4" stroke="white"/>',
 };
 const icon = (name: keyof typeof paths) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
-const mark = `<svg viewBox="0 0 64 50" aria-hidden="true" fill="currentColor">
-  <path d="M0 37C23 32 23 11 49 3c-6 8-7 18-3 27Q30 26 0 37Zm4 5c25-11 43-12 58-8L33 46l6-7Z"/>
-  <path fill="#06131e" d="M26 27q6-12 16-17l-4 8Z"/>
+const mark = `<svg viewBox="0 0 60 46" aria-hidden="true" fill="currentColor">
+  <g transform="rotate(-12 30 25)">
+    <path d="M16 24C27 10 47 10 58 25 45 43 27 41 16 29L2 38l4-12-4-12Z"/>
+    <path d="M23 19Q24 13 20 9q11 0 16 6M29 34l-4 9q10-1 14-7"/>
+    <circle cx="46" cy="24" r="3.3" fill="#07346f"/>
+    <path d="M18 26q12-9 22-8-12 3-22 8" fill="#fff9c4"/>
+  </g>
+  <circle cx="50" cy="6" r="3.3" fill="#fff"/><circle cx="40" cy="2" r="1.7" fill="#8cf3ff"/>
 </svg>`;
 
-// Sparse bathymetric contours sit behind the transparent menu canvas.
-const contours = `<svg aria-hidden="true" viewBox="0 0 1600 950" preserveAspectRatio="xMidYMid slice">
-  ${Array.from({length:18}, (_,i) => `<path transform="translate(${i*17} ${-i*11})"
-    d="M-530 380Q-160 270 -180 610T90 1010Q340 1000 220 1320
-       M1170 1280Q970 800 1210 820T1430 610Q1410 430 1750 465"/>`).join('')}
-</svg>`;
+// The small particles and groups of bubbles float independently of the WebGL portrait.
+const bubbles = Array.from({length:28}, (_,i) => {
+  const size = i % 4 ? 2 + i%3 : 10 + i%9;
+  return `<i style="left:${(i*29+5)%99}%;--size:${size}px;animation-delay:-${i*3.7}s;animation-duration:${11+(i*3)%13}s"></i>`;
+}).join('');
 
-const dial = `<svg class="preview-dial" aria-hidden="true" viewBox="-210 -210 420 420" fill="none" stroke="currentColor">
-  <circle r="174" opacity=".17"/>
-  <circle r="191" stroke-dasharray="1 9" stroke-width="6" opacity=".4"/>
-  <circle r="191" stroke-dasharray="2 98" stroke-width="12" opacity=".56"/>
-  <circle r="203" stroke-dasharray="76 164 54 344" transform="rotate(-64)" opacity=".6"/>
-  <circle r="151" stroke-dasharray="125 350" transform="rotate(-117)" stroke-width="2" opacity=".45"/>
-  <path d="m-5-177 5 7 5-7zM-5 177l5-7 5 7z" fill="currentColor" stroke="none"/>
-</svg>`;
-
-export const playLabel = `${icon('dive')}<span>潛入海裡</span>`;
+export const playLabel = `${icon('dive')}<span>開始遊戲</span>`;
 export function lagoonMarkup(notice: string): string {
   const modeUrl = new URL(location.href);
   if (solo) modeUrl.searchParams.delete('solo');
@@ -53,13 +49,12 @@ export function lagoonMarkup(notice: string): string {
   const modeLink = standalone ? '' :
     `<a id="mode-link" href="?${modeUrl.searchParams}">${solo ? '返回多人海域' : '切換單人模式'}</a>`;
   return `
-  <div class="lagoon-water" aria-hidden="true">${contours}${Array.from({length:36},(_,i)=>
-    `<i style="left:${(i*29+5)%99}%;--size:${1+(i*11)%3}px;animation-delay:-${i*3.7}s;animation-duration:${11+(i*3)%13}s"></i>`).join('')}</div>
+  <div class="lagoon-water" aria-hidden="true">${bubbles}</div>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="你是一條魚，返回首頁">${mark}<span>YOU ARE<br><b>A FISH</b></span></a>
+    <div class="brand" aria-hidden="true">${mark}<span>你是一條魚</span></div>
     <nav aria-label="遊戲選單">
       <span class="wallet" title="可用金幣">${icon('coin')}<b id="landing-coins">—</b></span>
-      <button class="nav-button" id="catalog-button" aria-label="海洋圖鑑" aria-haspopup="dialog" aria-controls="catalog-dialog" title="海洋圖鑑（B）">${icon('book')}<span>圖鑑</span></button>
+      <button class="nav-button" id="catalog-button" aria-label="海洋圖鑑" aria-haspopup="dialog" aria-controls="catalog-dialog" title="海洋圖鑑（B）">${icon('book')}<span>海洋圖鑑</span></button>
       <button class="nav-button" id="help-button" aria-label="怎麼玩" title="怎麼玩">${icon('help')}<span>怎麼玩</span></button>
       <button class="nav-button round" id="settings-button" aria-label="連線設定" title="連線設定" ${solo?'hidden':''}>${icon('adjust')}</button>
       ${solo ? `<button class="nav-button round" id="pause-button" aria-label="暫停遊戲" title="暫停遊戲（P）" aria-haspopup="dialog">${icon('pause')}</button>` : ''}
@@ -69,23 +64,21 @@ export function lagoonMarkup(notice: string): string {
   <main id="landing">
     <div class="launch">
       <section class="welcome">
-        <div class="ocean-label" aria-hidden="true">OCEAN SURVIVAL</div>
-        <h1 aria-label="你是一條魚"><span>你是</span><span>一條魚</span></h1>
-        <p>從小魚出發，躲開天敵，捕食成長。</p>
+        <h1 aria-label="你是一條魚 · You Are a Fish"></h1>
       </section>
       <section class="showcase" aria-label="選擇魚種與外觀">
         <div id="preview-stage" title="拖曳旋轉小魚">
-          ${dial}
+          <span class="turn-tip" aria-hidden="true">${icon('rotate')}拖曳旋轉</span>
           <button id="prev-fish" type="button" aria-label="上一種已解鎖的魚">${icon('left')}</button>
           <button id="next-fish" type="button" aria-label="下一種已解鎖的魚">${icon('right')}</button>
         </div>
         <div class="fish-custom">
-          <button id="choose-fish" type="button" aria-haspopup="dialog" title="選擇或解鎖魚種"><b id="selected-fish-name">海鱸</b><span>${icon('switch')}選擇魚種</span></button>
+          <button id="choose-fish" type="button" aria-haspopup="dialog" aria-controls="fish-selection-dialog" title="選擇或解鎖魚種"><b id="selected-fish-name" aria-live="polite">海鱸</b><span>${icon('switch')}選擇魚種</span></button>
           <div id="colors" role="group" aria-label="選擇魚的顏色"></div>
         </div>
       </section>
       <form id="join-form">
-        <div class="nickname">${icon('user')}<input id="player-name" maxlength="16" placeholder="輸入暱稱" autocomplete="nickname" aria-label="小魚的名字"/>
+        <div class="nickname">${icon('user')}<input id="player-name" maxlength="16" placeholder="輸入你的暱稱" autocomplete="nickname" aria-label="小魚的名字"/>
           <button type="button" id="roll-name" title="隨機取名" aria-label="隨機取名">${icon('dice')}</button>
         </div>
         <button type="submit" class="primary-button" id="play-button" disabled>${playLabel}</button>
@@ -96,10 +89,15 @@ export function lagoonMarkup(notice: string): string {
         <div id="profile-status" role="status"><span id="profile-status-text">正在讀取海洋紀錄…</span><button type="button" id="profile-retry" hidden>重新讀取</button></div>
         <p id="connection-error" class="error" role="alert"></p>
         ${notice}
-        <div class="sea-status"><span id="population" aria-live="polite"></span>${modeLink}</div>
       </form>
     </div>
-    <footer class="logbook"><span>${icon('trophy')}最佳成長 <b id="best-score"></b></span><span>${icon('book')}已發現 <b id="species-count">—</b></span></footer>
+    <footer class="logbook">
+      <div class="records">
+        <span>${icon('trophy')}最佳成長 <b id="best-score"></b></span>
+        <span>${icon('book')}已發現 <b id="species-count">—</b></span>
+      </div>
+      <div class="sea-status"><span id="population" aria-live="polite"></span>${modeLink}</div>
+    </footer>
   </main>`;
 }
 

@@ -1,183 +1,311 @@
-/* The menu uses the same transparent WebGL canvas as the swimming view. */
-:root { --sun:#ff894a; --ice:#e8faff; --accent:#42eaf2 }
-body:not(.playing) #app {
-  isolation:isolate;
-  --stage-x:70%;
-  --stage-y:44%;
-  background:
-    radial-gradient(ellipse 36% 48% at var(--stage-x) var(--stage-y),#0877878a,transparent),
-    radial-gradient(ellipse 60% 95% at 84% -18%,#10708699,transparent),
-    linear-gradient(125deg,#081d2c,#050e19 39%,#082338 71%,#020b15);
+/* The painted reef sits behind the transparent portrait in the shared game canvas. */
+:root {
+  --ink:#051941;
+  --sun:#ffda37;
+  --accent:#6af3ff;
+  --rim:#9bedff90;
+  --wave:linear-gradient(#1777cde8,#054799f5);
+  --button-relief:inset 0 2px #cbfaff40,inset 0 -4px #00317b88,0 3px 0 #001b55b3,0 6px 12px #00194945;
+  --gold:linear-gradient(#fff88c 0%,#ffe633 16%,#ffce12 66%,#ffb30e 100%);
+  --gold-relief:inset 0 3px #fff8ae,inset 0 -5px #f7990c,0 3px #cd640b,0 6px #041c54,0 10px 20px #04236066;
 }
-.lagoon-water {position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-2}
-.lagoon-water:before {
-  content:"";position:absolute;inset:-10%;
-  background:linear-gradient(115deg,transparent 45%,#5ce6ff13 50%,transparent 50.6% 52%,#8aedff0d 53%,transparent 54% 57%,#74f4ff17 61%,transparent 63% 66%,#83ecff12 68%,transparent 70%);
-  mask-image:linear-gradient(black,transparent 76%);
+body:not(.playing) #app {isolation:isolate;background:#0755a3}
+body:not(.playing) #ocean {pointer-events:none}
+.lagoon-water {
+  position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1;
+  background:linear-gradient(0deg,#001745bb,transparent 19%,transparent 87%,#01296c30),
+    url('./assets/reef.webp') center 35% / cover no-repeat;
 }
-.lagoon-water svg {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#53dcea;opacity:.09}
+.lagoon-water::before {
+  content:"";position:absolute;inset:-10%;transform-origin:68% 0;
+  background:linear-gradient(119deg, transparent 49%,#8cfcff18 52%,transparent 52.5% 55%,#64edff26 58%,transparent 58.7% 62%,#5feaff12 64%,transparent 69%);
+  mask-image:linear-gradient(black,transparent 88%);
+  animation:swell 9s ease-in-out infinite alternate;
+}
 .lagoon-water i {
   position:absolute;top:103%;width:var(--size);height:var(--size);border-radius:50%;
-  background:#93efffbd;box-shadow:0 0 6px #7ce3fd9c;animation:rise linear infinite;
+  background:#aff7ffcc;box-shadow:0 0 6px #7ce3fd9c;animation:rise linear infinite;
 }
+.lagoon-water i:nth-child(4n+1) {
+  border:1px solid #c1faffaa;box-shadow:inset 0 -2px 3px #88eeff88;
+  background:radial-gradient(ellipse at 30% 23%,white 4%,#ecffffac 10%,transparent 24%),#008fe129;
+}
+@keyframes swell {to {transform:skew(-8deg);opacity:.36}}
 @keyframes rise {
   0%,100% {opacity:0}
-  25%,78% {opacity:.65}
+  25%,78% {opacity:.7}
+  50% {transform:translate3d(-20px,-55vh,0)}
   100% {transform:translate3d(42px,-110vh,0)}
 }
-.playing .lagoon-water,.playing .wallet,.sound-button:not(.enabled) .on-wave,.sound-button.enabled .off-wave { display:none }
+.playing .lagoon-water,.playing .wallet,.sound-button:not(.enabled) .on-wave,.sound-button.enabled .off-wave,
 body:not(.playing) #pause-button {display:none}
-body:not(.playing) #ocean { pointer-events:none }
-.topbar { position:absolute; inset:0 0 auto; display:flex; align-items:center;justify-content:space-between;z-index:10; padding:clamp(20px,3.8vh,42px) 4.2vw; pointer-events:none; color:var(--ice) }
-.topbar>* { pointer-events:auto }
-.brand {display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--accent);font-weight:900;font-size:12px;letter-spacing:.09em;line-height:1.05}
-.brand span {color:white;transform:skew(-10deg)}
-.brand b {font-size:20px;letter-spacing:-.035em;font-weight:1000}
-.brand svg {width:57px}
-.topbar nav,.topbar button,.wallet { display:flex;align-items:center;justify-content:center;gap:9px }
-.topbar nav { gap:12px }
-.topbar button,.wallet,#preview-stage button,.play-together button,#choose-fish,.nickname {
-  color:#f5fcff;background:#061724bf;border:1px solid #73ccdf52;box-shadow:inset 0 1px #ffffff09;
-  font-size:14px;font-weight:700;line-height:1;min-height:44px;padding:0 18px;border-radius:5px;
+
+/* Shared toolbar. Leave uncovered areas available to aim and swim. */
+.topbar {
+  position:absolute;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;z-index:10;
+  padding:clamp(18px,3.6vh,38px) 3.6vw;pointer-events:none;color:white;
 }
-.topbar button svg {width:20px;height:20px}
-.topbar button.round {padding:0;width:44px}
-.wallet {font-size:16px;padding:0 16px 0 10px;color:#ffda8e;background:#091723cc;gap:6px;margin-right:6px;min-width:74px;font-variant-numeric:tabular-nums}
-.wallet svg {width:23px;height:23px}
-.topbar button:hover:not(:disabled),#preview-stage button:hover:not(:disabled),.play-together button:hover:not(:disabled),#choose-fish:hover:not(:disabled) {background:#0b3549;border-color:var(--accent);transform:translateY(-2px)}
+.topbar>* {pointer-events:auto}
+.brand {
+  display:flex;align-items:center;gap:10px;color:var(--sun);text-decoration:none;
+  filter:drop-shadow(0 3px 1px #001540b3);
+}
+.brand span {color:white;font-size:22px;font-weight:900;letter-spacing:.04em;transform:skew(-8deg);-webkit-text-stroke:.035em}
+.brand svg {width:50px}
+.topbar nav,.topbar button,.wallet,.play-together button,#choose-fish,#choose-fish span {
+  display:flex;align-items:center;justify-content:center;gap:9px;
+}
+.topbar nav {gap:12px}
+.topbar button,.wallet,.play-together button {
+  font-size:15px;font-weight:750;line-height:1;min-height:46px;padding:0 18px;
+  border-radius:24px;background:#03255de0;border:1.5px solid var(--rim);
+  box-shadow:inset 0 1px #aff4ff27,0 3px 0 #001b5570;text-shadow:0 2px 2px #001b55;
+}
+.topbar button svg {width:21px;height:21px;stroke-width:2.25px}
+.topbar button.round {padding:0;width:46px}
+.wallet {min-width:84px;min-height:38px;font-size:18px;padding:0 16px 0 8px;color:#fff3aa;border-color:#7aceff73;gap:8px;margin-right:8px;font-variant-numeric:tabular-nums}
+.wallet svg {width:27px;height:27px;filter:drop-shadow(0 2px 1px #001d55)}
+.topbar button:hover:not(:disabled),.play-together button:hover:not(:disabled) {background:#1475c9;border-color:white;transform:translateY(-2px)}
 .playing .topbar {padding:15px 28px}
 .playing .topbar nav {gap:8px}
 .playing .topbar button {min-height:38px;padding:0 12px;font-size:12px}
-.playing .topbar button.round {padding:0;width:38px}
-.playing .brand {font-size:9px}
-.playing .brand b {font-size:15px}
-.playing .brand svg {width:40px}
-#landing {position:absolute;inset:0;color:#f7fdff;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;display:flex;flex-direction:column;align-items:center}
-.launch {width:min(83vw,1370px);flex:1;display:grid;grid-template-columns:41% 52%;grid-template-rows:auto auto;align-content:center;justify-content:space-between;align-items:center;padding:100px 0 56px}
-.welcome {grid-column:1;align-self:end}
-.ocean-label {display:flex;align-items:center;gap:13px;color:var(--accent);font:800 12px/1.2 "Avenir Next",Arial,sans-serif;letter-spacing:.27em;margin:0 0 18px 4px}
-.ocean-label:before {content:"";height:13px;width:23px;transform:skewX(-25deg);background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 9px)}
-.welcome h1 {
-  color:white;display:flex;font-size:clamp(54px,min(6.5vw,10vh),108px);
-  line-height:1.12;margin:0 0 .25em;font-weight:1000;letter-spacing:-.046em;
-  transform:skew(-10deg);width:max-content;white-space:nowrap;-webkit-text-stroke:.031em currentColor;
+.playing .topbar button.round {width:38px;padding:0}
+.playing .brand span {font-size:16px}
+.playing .brand svg {width:36px}
+
+#landing {
+  position:absolute;inset:0;color:white;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  display:flex;flex-direction:column;align-items:center;
 }
-.welcome h1 span:last-child {color:var(--accent);text-shadow:0 0 42px #18d2ee30}
-.welcome p {margin:0 0 clamp(26px,4.5vh,44px);color:#b5d4e2;font-size:clamp(14px,1.17vw,19px);font-weight:500;letter-spacing:.08em;line-height:1.7}
-#join-form {align-self:start;grid-column:1;width:min(100%,400px);max-width:100%;display:flex;flex-direction:column;gap:16px}
-.nickname {display:flex;gap:12px;align-items:center;min-height:56px;background:#040f1dde;padding:0 6px 0 20px}
-.nickname>svg {flex:none;width:21px;height:21px;color:var(--accent)}
-.nickname:focus-within {border-color:var(--accent);box-shadow:0 0 0 3px #7bf4e338}
-.nickname input {background:none;color:white;border:none;outline:none;font-size:16px;flex:1;width:100%;min-width:0;font-weight:600;padding:12px 0}
-.nickname input::placeholder {color:#99b9cb;font-size:15px;font-weight:500}
-#roll-name {border:0;background:none;color:#d4f2fa;border-radius:4px;width:44px;height:44px;display:grid;place-items:center}
-#roll-name:hover {background:#77cfff30;transform:rotate(10deg)}
-#roll-name svg {width:24px;height:24px}
+.launch {
+  width:min(87vw,1420px);flex:1 0 auto;display:grid;grid-template-columns:43% 51%;grid-template-rows:auto auto;
+  justify-content:space-between;align-content:safe center;justify-items:center;align-items:center;
+  padding:clamp(86px,12dvh,140px) 0 clamp(24px,5dvh,60px);
+  row-gap:clamp(24px,4.5dvh,54px);
+}
+.welcome {
+  grid-column:1;align-self:end;width:min(100%,64dvh);position:relative;
+  filter:drop-shadow(0 8px 0 #00134752) drop-shadow(0 10px 20px #00144e38);
+}
+.welcome h1 {margin:0;aspect-ratio:2;background:url('./assets/title.webp') center / contain no-repeat}
+#join-form {
+  align-self:start;grid-column:1;width:min(88%,440px);max-width:100%;display:flex;
+  flex-direction:column;gap:clamp(14px,2dvh,20px);text-align:center;
+}
+.nickname {
+  display:flex;align-items:center;gap:12px;min-height:58px;padding:3px 6px 3px 20px;
+  background:#031e51e6;color:#aae8ff;border:2px solid var(--rim);border-radius:18px;
+  box-shadow:inset 0 4px 8px #00104099,0 2px 1px #05194140;
+}
+.nickname:focus-within {border-color:var(--accent);box-shadow:0 0 0 4px #50dfff40}
+.nickname>svg {flex:none;width:23px;height:23px;stroke-width:2.4px}
+.nickname input {background:none;color:white;border:none;outline:none;font-size:17px;flex:1;width:100%;min-width:0;font-weight:650;padding:9px 0}
+.nickname input::placeholder {color:#afcfee;font-weight:500}
+#roll-name {background:#3994ef45;color:#f5fdff;border:0;border-radius:12px;width:42px;height:42px;display:grid;place-items:center}
+#roll-name:hover {background:#2073ce}
+#roll-name svg {width:26px;height:26px;transition:transform .3s}
+#roll-name:hover svg {transform:rotate(75deg)}
 #play-button {
-  position:relative;isolation:isolate;overflow:hidden;
-  border-radius:0;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
-  justify-content:center;gap:14px;color:#230e03;min-height:66px;
-  font-size:23px;letter-spacing:.12em;line-height:1;font-weight:900;
-  background:linear-gradient(115deg,#ffa35c,#ff783d 70%,#ff602b);
-  box-shadow:inset 0 2px #ffc08385,inset 0 -3px #b52e1850;
+  position:relative;overflow:hidden;isolation:isolate;justify-content:center;gap:13px;padding:12px 16px 15px;
+  border:2px solid #ffed79;border-radius:21px;min-height:clamp(62px,8.5dvh,80px);
+  color:#102052;font-size:clamp(22px,2vw,30px);font-weight:900;letter-spacing:.095em;
+  background:var(--gold);box-shadow:var(--gold-relief);margin-bottom:6px;
+  text-shadow:0 2px #fff49c;
 }
-#play-button:after {content:"";position:absolute;inset:0 -16px 0 auto;width:72px;transform:skewX(-25deg);background:repeating-linear-gradient(90deg,#68170029 0 6px,transparent 6px 12px);z-index:-1}
-#play-button span {transform:skewX(-7deg);-webkit-text-stroke:.02em}
-#play-button:hover:not(:disabled) {transform:translateY(-2px);filter:brightness(1.12)}
-#play-button:active:not(:disabled) {transform:translateY(1px)}
-#play-button:focus-visible {box-shadow:inset 0 0 0 3px white}
-#play-button svg {width:23px;height:23px}
-.play-together {display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.play-together button {display:flex;align-items:center;justify-content:center;padding:0 5px;gap:8px;min-height:50px}
-.play-together button svg {width:20px;color:var(--accent)}
-.sea-status,#profile-status {display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;font-weight:500;color:#a5c7d7;margin:4px 0 0;flex-wrap:wrap;line-height:1.5;}
-#population:before {content:"";display:inline-block;width:8px;height:8px;border-radius:100%;margin-right:8px;background:#ffb168}
-#population.connected:before {background:#6affb8;box-shadow:0 0 12px #7dffd0a3}
-#mode-link {color:var(--accent);text-decoration:none;border-left:1px solid #8bbbd18a;padding-left:12px}
-#mode-link:hover {text-decoration:underline}
+#play-button::before {
+  content:"";position:absolute;inset:0;z-index:-1;transform:translateX(-72%);
+  background:linear-gradient(116deg,transparent 36%,#fff9c055 36% 44%,transparent 44% 46%,#ffffff44 46% 48%,transparent 48%);
+  animation:glint 6s ease-in-out infinite;
+}
+@keyframes glint {0%,68%{transform:translateX(-72%)}98%,100%{transform:translateX(72%)}}
+#play-button span {transform:skewX(-7deg);-webkit-text-stroke:.045em}
+#play-button:hover:not(:disabled) {transform:translateY(-3px);filter:brightness(1.08)}
+#play-button:active:not(:disabled) {transform:translateY(3px);box-shadow:inset 0 -3px #f7990c,0 3px #041c54}
+#play-button svg {width:1em;height:1em;filter:drop-shadow(0 2px #fff49c)}
+.play-together {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.play-together button {
+  background:var(--wave);box-shadow:var(--button-relief);padding:0 5px 3px;min-height:54px;
+  border-radius:16px;border:1.5px solid #7edbff;
+}
+.play-together svg {color:#ccf9ff;width:21px;stroke-width:2.15px}
+#profile-status,.error:not(:empty),#landing .playtest-notice {
+  font-size:13px;font-weight:600;line-height:1.55;margin:0;background:#031c4bc7;padding:8px 13px;
+  border:0;border-radius:12px;
+}
 #profile-status.failed {color:#ffe1b5}
 #profile-retry {background:none;border:0;text-decoration:underline;min-height:32px;padding:0 4px;font-weight:bold}
-#landing .playtest-notice {font-size:12px;line-height:1.55;padding:0;background:none;border:0;margin:0;color:#e1f0ff}
+#landing .playtest-notice {font-size:12px;color:#e1f0ff;text-align:center}
 #landing .playtest-notice strong {display:inline;color:#ffe58d;margin-right:.6em}
-.showcase {grid-row:1/3;grid-column:2;display:grid;justify-items:center;gap:clamp(14px,3vh,36px)}
-#preview-stage {position:relative;display:flex;width:100%;height:clamp(230px,min(28vw,42vh),570px);align-items:center;justify-content:space-between;cursor:grab;touch-action:pan-y;user-select:none}
-#preview-stage:active {cursor:grabbing}
-.preview-dial {
-  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:-1;
-  height:110%;width:82%;pointer-events:none;color:#70f3ff;
-  background:radial-gradient(ellipse closest-side,#1699ad42,transparent);
+
+.showcase {grid-row:1/3;grid-column:2;display:grid;justify-items:center;width:100%;gap:clamp(12px,2dvh,24px)}
+#preview-stage {
+  position:relative;display:flex;width:100%;height:clamp(210px,min(33vw,47dvh),550px);
+  align-items:center;justify-content:space-between;cursor:grab;touch-action:pan-y;user-select:none;
 }
-#preview-stage button {display:grid;place-items:center;padding:0;width:46px;height:46px;background:#06182766}
+#preview-stage:active {cursor:grabbing}
+#preview-stage button {
+  padding:0;width:54px;height:68px;display:grid;place-items:center;border:0;
+  background:none;color:#fff;filter:drop-shadow(0 3px 0 #01408c) drop-shadow(0 0 5px #003070a1);
+}
 #preview-stage button:disabled {cursor:default}
-#preview-stage button svg {width:25px;height:25px}
-.fish-custom {display:flex;flex-direction:column;gap:14px;align-items:center;max-width:100%}
-#choose-fish {display:inline-flex;align-items:center;gap:14px;padding:0 18px 0 22px;min-height:46px;background:#061825d9}
-#choose-fish b {font-size:18px;letter-spacing:.04em;font-weight:800}
-#choose-fish span {display:flex;align-items:center;gap:6px;color:var(--accent);border-left:1px solid #aaf3ff5e;font-size:13px;padding-left:13px}
-#choose-fish svg {width:16px;height:16px}
-#colors {display:flex;justify-content:center;gap:3px;padding:0 6px}
-.color-choice {display:grid;place-items:center;position:relative;min-width:40px;height:44px;padding:0;background:none;border:none}
-.color-choice:before,.color-choice.selected:after {content:"";transform:skewX(-13deg);border-radius:2px}
-.color-choice:before {width:26px;height:24px;background:var(--fish-color);box-shadow:inset 0 2px #ffffff52,inset 0 -3px #0018222b}
-.color-choice.selected:after {position:absolute;width:32px;height:30px;border:2px solid white}
-.color-choice:hover:not(.selected) {transform:translateY(-2px)}
-.logbook {align-self:stretch;display:flex;gap:24px;margin:0 4.2vw clamp(16px,3.8vh,42px);font-size:13px;font-weight:600;color:#adcedc;letter-spacing:.03em;align-items:center}
-.logbook:after {content:"";height:1px;background:linear-gradient(90deg,#78dff345,#78dff30a);flex:1}
-.logbook span {display:flex;gap:9px;align-items:center}
-.logbook b {font-size:15px;color:#fff}
-.logbook svg {width:19px;color:#93ecff}
-.logbook span:first-child svg {color:var(--sun)}
-@media(max-width:1000px){
-  .launch {width:88vw;grid-template-columns:43% 52%}
-  .welcome h1 {font-size:7vw}
-  .play-together button {font-size:13px;gap:5px}
+#preview-stage button svg {width:48px;height:48px;stroke:#063576;stroke-width:5px;paint-order:stroke}
+#preview-stage button:hover:not(:disabled) {color:var(--sun);transform:scale(1.16)}
+#preview-stage button:active:not(:disabled) {transform:scale(.92)}
+.turn-tip {
+  position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:flex;align-items:center;
+  gap:4px;color:#dcf8ff;text-shadow:0 1px 3px #001654;font-size:12px;font-weight:600;pointer-events:none;
+  opacity:0;transition:opacity .2s;
+}
+.turn-tip svg {width:24px}
+#preview-stage:hover:not(:active) .turn-tip {opacity:1}
+.fish-custom {display:grid;gap:14px;justify-items:center;max-width:100%}
+#choose-fish {gap:15px;min-height:48px;color:white;border:0;background:none;padding:0 12px;filter:drop-shadow(0 3px 2px #00265980)}
+#choose-fish b {font-size:clamp(23px,2.2vw,32px);font-weight:900;letter-spacing:.06em;line-height:1.4;-webkit-text-stroke:.035em}
+#choose-fish span {
+  border:1px solid var(--rim);color:#e7fbff;background:#032967d9;
+  border-radius:24px;gap:6px;font-weight:700;font-size:14px;padding:7px 14px;
+}
+#choose-fish:hover span {background:#1467be;border-color:white}
+#choose-fish svg {width:18px;height:18px;stroke-width:2.5px}
+#colors {
+  display:flex;justify-content:center;gap:6px;padding:6px 13px;border-radius:48px;
+  background:#001a4dab;box-shadow:inset 0 2px 4px #00184970,0 1px #9ce9ff5e;
+}
+.color-choice {
+  display:grid;place-items:center;position:relative;width:44px;height:44px;
+  padding:0;background:none;border:none;border-radius:100%;
+}
+.color-choice::before,.color-choice.selected::after {content:"";border-radius:50%}
+.color-choice::before {
+  width:32px;height:32px;background:radial-gradient(ellipse 34% 18% at 36% 21%,#fff9,transparent),var(--fish-color);
+  box-shadow:inset 0 2px #ffffff8f,inset 0 -4px #081e513d,0 2px 3px #00082799;
+  filter:saturate(1.6);
+}
+.color-choice.selected::after {position:absolute;width:36px;height:36px;border:3px solid white}
+.color-choice:hover:not(.selected) {transform:translateY(-3px)}
+.logbook,.records,.records span,.sea-status,#mode-link {display:flex;align-items:center}
+.logbook {
+  align-self:stretch;justify-content:space-between;margin:0 3.6vw clamp(16px,3.6vh,42px);
+  color:#e0f6ff;font-size:14px;font-weight:650;text-shadow:0 2px 4px #001548,0 0 12px #001548;
+}
+.records {gap:24px}
+.records span {gap:8px}
+.records b {font-size:16px;color:#fff;font-variant-numeric:tabular-nums}
+.records svg {width:21px;color:#99eaff;stroke-width:2.2;filter:drop-shadow(0 2px 1px #001443)}
+.records span:first-child svg {color:var(--sun);fill:#f49d14}
+.sea-status {gap:18px}
+#population::before {
+  content:"";display:inline-block;width:9px;height:9px;border-radius:50%;
+  margin-right:8px;background:#ffb168;
+}
+#population.connected::before {background:#5bff9b;box-shadow:0 0 8px #7dffd0c4}
+#mode-link {
+  color:#fff;text-decoration:none;background:#031f52c2;padding:9px 16px;
+  border:1px solid #8de3ff8a;border-radius:22px;
+}
+#mode-link:hover {background:#0b569d;border-color:white}
+
+@media(max-width:1050px) {
+  .launch {width:92vw;grid-template-columns:44% 52%}
+  #join-form {width:96%}
+  .play-together {gap:10px}
+  .play-together button {font-size:14px;gap:6px}
   .topbar nav {gap:8px}
   .topbar button {padding:0 13px}
+  #colors {gap:3px}
+  .logbook {font-size:13px}
 }
-@media(max-width:760px) and (orientation:portrait),(max-width:640px){
-  body:not(.playing) #app {--stage-x:50%;--stage-y:36%}
-  .logbook:after,.ocean-label {display:none}
+@media(max-width:760px) and (orientation:portrait),(max-width:549px) {
   body:not(.playing) .topbar {padding:calc(env(safe-area-inset-top) + 10px) 14px 8px}
-  .topbar nav {gap:5px}
+  .topbar nav {gap:6px}
   .topbar .nav-button span,.brand>span {display:none}
-  .brand svg {width:43px}
+  .brand svg {width:42px}
   .topbar button,.topbar button.round {padding:0;width:40px;min-height:40px}
-  .wallet {min-width:58px;min-height:38px;font-size:13px;padding:0 10px;margin:0}
-  .wallet svg {width:18px}
-  .launch {width:min(88vw,400px);grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:clamp(14px,2.4dvh,26px);padding:calc(78px + env(safe-area-inset-top)) 0 24px}
-  .welcome {text-align:center}
-  .welcome h1 {font-size:clamp(43px,12vw,66px);margin:0 auto}
-  .welcome p {display:none}
-  .showcase {grid-column:1;grid-row:2;gap:10px}
-  #preview-stage {height:clamp(135px,24dvh,270px)}
-  #preview-stage button {width:40px;height:40px}
-  .fish-custom {gap:7px}
+  .wallet {min-width:54px;min-height:34px;font-size:14px;padding:0 8px;margin:0;gap:5px}
+  .wallet svg {width:21px}
+  .lagoon-water {background-position:65% center}
+  .launch {
+    width:min(93vw,465px);grid-template-columns:1fr;grid-template-rows:auto auto auto;
+    row-gap:clamp(10px,1.7dvh,18px);padding:calc(73px + env(safe-area-inset-top)) 0 18px;
+  }
+  .welcome {width:min(82%,36dvh);min-width:184px}
+  .showcase {grid-column:1;grid-row:2;gap:4px}
+  #preview-stage {height:clamp(125px,22dvh,270px)}
+  #preview-stage button {width:42px;height:52px}
+  #preview-stage button svg {width:38px}
+  .fish-custom {gap:4px}
   #choose-fish {min-height:40px}
-  #choose-fish b {font-size:16px}
-  #join-form {gap:12px}
-  #play-button {min-height:54px;font-size:20px;padding:10px}
-  .nickname {min-height:48px}
-  .play-together button {min-height:46px}
-  .sea-status {margin:0}
-  .logbook {justify-content:center;font-size:12px;margin:0 12px calc(14px + env(safe-area-inset-bottom))}
+  #choose-fish b {font-size:22px}
+  #choose-fish span {padding:5px 12px;font-size:13px}
+  #colors {padding:3px 8px;gap:1px}
+  .color-choice {width:min(44px,13vw)}
+  .color-choice::before {width:27px;height:27px}
+  .color-choice.selected::after {width:31px;height:31px}
+  #join-form {gap:12px;width:92%}
+  #play-button {min-height:54px;font-size:21px;padding:9px 8px 12px;border-radius:16px}
+  .nickname {min-height:48px;border-radius:14px;padding:2px 4px 2px 14px}
+  #roll-name {width:40px;height:40px}
+  .play-together button {min-height:46px;border-radius:14px;font-size:13px}
+  .logbook {flex-direction:column-reverse;gap:12px;font-size:12px;margin:0 10px calc(15px + env(safe-area-inset-bottom))}
+  .records {gap:16px}
+  .records svg {width:16px}
+  .records b {font-size:13px}
+  #mode-link {padding:8px 12px}
 }
-@media(max-height:560px) and (min-width:641px) {
-  .launch {width:88vw;grid-template-columns:43% 52%;padding:68px 0 25px}
+@media(max-height:660px) and (max-width:760px) and (orientation:portrait) {
+  .launch {padding-top:calc(62px + env(safe-area-inset-top));row-gap:7px}
+  .welcome {min-width:0;width:27dvh}
+  #join-form {gap:10px}
+}
+@media(max-height:660px) and (min-width:550px) and (orientation:landscape) {
+  .launch {width:88vw;grid-template-columns:43% 52%;padding:66px 0 18px;row-gap:15px}
   body:not(.playing) .topbar {padding:10px 4vw}
-  .ocean-label,.welcome p,.logbook,.brand span {display:none}
-  .welcome h1 {font-size:min(6.5vw,12vh);margin-bottom:15px}
-  #join-form {gap:9px}
+  .topbar button,.topbar button.round {min-height:40px}
+  .topbar button.round {width:40px}
+  .welcome {width:min(96%,52dvh)}
+  #join-form {gap:10px}
   .nickname,.play-together button {min-height:44px}
-  #play-button {min-height:48px;padding:8px}
-  .showcase,.fish-custom {gap:6px}
-  #preview-stage {height:42vh}
-  .preview-dial {height:104%}
+  .nickname {padding-block:0}
+  #roll-name {height:36px}
+  #play-button {min-height:48px;padding:6px 10px 9px}
+  .showcase,.fish-custom {gap:4px}
+  #preview-stage {height:42dvh}
+  #colors {padding:2px 8px}
+  #choose-fish {min-height:40px}
+  .logbook {margin-bottom:12px}
 }
-@media(max-width:1100px) and (max-height:500px),(pointer:coarse) and (max-width:1100px),(max-width:760px){
+@media(max-height:470px) and (min-width:550px) and (orientation:landscape) {
+  .launch {padding:55px 0 8px;row-gap:9px}
+  .brand span,.topbar button span {display:none}
+  .topbar nav button {width:40px;padding:0}
+  .welcome {width:min(96%,43dvh)}
+  .logbook {font-size:12px;margin-bottom:8px}
+  .records {gap:12px}
+  .records b {font-size:13px}
+  #mode-link {padding:6px 10px}
+  #join-form {gap:8px}
+  #play-button {font-size:19px;min-height:44px;margin-bottom:4px}
+}
+@media(min-width:550px) and (max-width:760px) and (orientation:landscape) {
+  .launch {width:94vw;grid-template-columns:45% 51%}
+  .brand span,.topbar button span,.play-together svg {display:none}
+  .play-together {gap:6px}
+  .play-together button {font-size:13px}
+  .color-choice {width:clamp(34px,6.5vw,44px)}
+  .color-choice::before {width:26px;height:26px}
+  .color-choice.selected::after {width:30px;height:30px}
+  #preview-stage button {width:38px}
+  #preview-stage button svg {width:34px;height:34px}
+  #choose-fish {gap:8px;padding:0}
+  #choose-fish b {font-size:20px}
+}
+@media(max-width:1100px) and (max-height:500px),(pointer:coarse) and (max-width:1100px),(max-width:760px) {
   .playing .topbar {padding:0;width:auto}
   .playing .topbar nav {gap:4px}
   .playing .brand,.playing .topbar button span {display:none}
   .playing .topbar .nav-button,.playing .topbar .sound-button {display:grid;place-items:center;padding:0;min-width:40px;min-height:40px}
   .playing .topbar #settings-button {display:none}
 }
-@media(prefers-reduced-motion:reduce) { .lagoon-water i {display:none} }
+@media(prefers-reduced-motion:reduce) {
+  .lagoon-water i,.lagoon-water::before,#play-button::before {display:none}
+}

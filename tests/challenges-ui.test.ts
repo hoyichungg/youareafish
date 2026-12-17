@@ -67,6 +67,20 @@ test('challenge HUD renders authoritative progress, stays compact on mobile and 
   assert.equal(stopped, 2, 'Space toggles the focused button and arrows scroll without becoming fish controls');
 });
 
+test('desktop challenges start compact and retain the chosen view until the next life', async t => {
+  const { ChallengesHud } = await import('../src/challenges.ts');
+  const view = dom(t, 1440, 900), hud = new ChallengesHud(), player = fish();
+  view.cleanup(() => hud.destroy());
+  hud.update(player);
+  assert.equal(view.el('challenge-list').hidden, true);
+  view.el('challenge-toggle').onclick!();
+  hud.update(player);
+  assert.equal(view.el('challenge-list').hidden, false);
+  hud.update(fish('run-2'));
+  assert.equal(view.el('challenge-list').hidden, true);
+  assert.equal(view.el('challenge-preview').hidden, false);
+});
+
 test('completion appears once; duplicate snapshots do not extend the notice and a later award gets its own full lifetime', async t => {
   const { ChallengesHud } = await import('../src/challenges.ts');
   const view = dom(t), hud = new ChallengesHud(), player = fish();

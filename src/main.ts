@@ -48,13 +48,17 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <button id="mobile-info-toggle" type="button" aria-expanded="false" aria-controls="mobile-details">海域資訊</button>
     <button id="mobile-details-shade" type="button" aria-label="收起海域資訊" tabindex="-1" hidden></button>
     <div id="mobile-details" aria-label="海域與本命進度"><button id="mobile-info-close" type="button">收起資訊，繼續游動 ↓</button><p class="mobile-panel-note">海洋仍會繼續運作，留意附近的危險。</p>
-    <div class="room-card glass"><div class="room-top"><span id="connection-status"><i class="status-dot"></i>已連線</span><button id="leave-button" title="離開海域">離開 ↗</button></div><button id="copy-room" title="複製海域邀請碼"><small>海域邀請碼</small><b id="room-code">—</b><span>⧉</span></button><div class="ranking-title"><span>這片海的旅人</span><b id="player-count">1 / 12</b></div><ol id="leaderboard"></ol></div>
+    <div class="room-card glass"><div class="room-top"><span id="connection-status"><i class="status-dot"></i>已連線</span><button id="leave-button" title="離開海域">離開 ↗</button></div><button id="copy-room" title="複製海域邀請碼"><small>海域邀請碼</small><b id="room-code">—</b><span>⧉</span></button><div class="ranking-title"><span>成長排行</span><b id="player-count">1 / 12</b></div><ol id="leaderboard"></ol></div>
     ${challengesMarkup}
     ${explorationMarkup}
     </div>
     ${feedingMarkup}
     ${combatMarkup}
-    <div class="bottom-hud"><div class="survival-time"><small>本次存活</small><b id="survival-time">00:00</b></div><div class="boost-meter" id="boost-meter"><div><b id="boost-label" aria-live="polite">加速游動</b><span><kbd>SPACE</kbd> / <kbd>SHIFT</kbd></span></div><div class="stamina-track"><i id="stamina-bar"></i></div></div><div class="control-tip"><kbd>W</kbd><span>前進 · S 慢退 · A/D 轉向 · 長按 F 追咬／收肉</span></div><div class="depth-control"><small id="depth-label">目前深度</small><b id="swim-depth">26.0 m</b></div></div>
+    <div class="bottom-hud"><div class="survival-time"><small>本次存活</small><b id="survival-time">00:00</b></div><div class="boost-meter" id="boost-meter"><div><b id="boost-label" aria-live="polite">加速游動</b><span><kbd>SPACE</kbd> / <kbd>SHIFT</kbd></span></div><div class="stamina-track"><i id="stamina-bar"></i></div></div><div class="control-tip">
+      <span><kbd>W</kbd> 前進　<span class="fish-only"><kbd>S</kbd> 慢退　</span><kbd>A</kbd><kbd>D</kbd> 轉向</span>
+      <span class="fish-only">長按 <kbd>F</kbd> 追咬／收肉</span>
+      <span class="kaiju-only"><kbd>F</kbd> 揮擊　<kbd>E</kbd> 原子吐息</span>
+    </div><div class="depth-control"><small id="depth-label">目前深度</small><b id="swim-depth">26.0 m</b></div></div>
     <div id="surface-status" hidden role="status"><span class="surface-status-icon">↟</span><div><b id="surface-status-title"></b><small id="surface-status-description"></small></div><strong id="surface-status-value"></strong></div>
     <div id="fishing-panel" class="glass" hidden aria-label="魚鉤拉扯狀態"><div class="fishing-heading"><span class="fishing-icon">⌁</span><div><small id="fishing-mode-caption">HOOKED / 咬鉤了</small><h2 id="fishing-phase-title">漁夫正在收線</h2></div><b id="fishing-phase-time"></b></div><p id="fishing-advice"></p><div id="fishing-hook-details"><div class="fishing-meter-label"><span>魚線張力</span><b id="line-tension-value">0%</b></div><div class="fishing-track"><i id="line-tension-bar"></i></div><div class="fishing-meter-label"><span>魚線磨損 <small>100% 拉斷</small></span><b id="line-strain-value">0%</b></div><div class="fishing-track strain-track"><i id="line-strain-bar"></i></div><div class="fishing-distance"><span>被拉到水面就會被釣走</span><b id="fishing-depth"></b></div><button id="fishing-pull" aria-label="按住沿魚頭方向衝刺反拉"><span>按住衝刺反拉</span><kbd>SPACE</kbd></button><small class="fishing-steering-tip">拖曳低頭、遠離魚線，鬆線時衝刺最有效</small></div><div id="net-capture-details" hidden><div class="net-capture-depth"><span>距離水面</span><b id="net-capture-depth">—</b></div><p>轉身仍可觀察四周；收緊後無法游出網袋。</p></div></div>
     <div id="fishing-vignette"></div>
@@ -65,7 +69,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   ${marineCatalogMarkup}
   ${fishSelectionDialogMarkup}
   <dialog id="settings-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">FIND YOUR OCEAN</span><h2>連到同一片海</h2><p class="dialog-intro">與朋友填入相同的伺服器網址，再用邀請碼會合。留空使用目前的本機海域。</p><form id="settings-form"><label class="field-label" for="server-input">遊戲伺服器網址</label><input id="server-input" type="url" placeholder="wss://your-server.example/ws" autocomplete="off"/><p id="settings-error" class="error" role="alert"></p><p class="guide-note">變更連線設定會離開目前海域，回到首頁。網際網路連線請使用 wss:// 加密網址。</p><button type="submit" class="primary-button">儲存設定 ${arrow}</button></form></dialog>
-  <dialog id="help-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">SURVIVAL GUIDE / 生存手冊</span><h2>小魚的生存指南</h2><p class="dialog-intro">不用成為海裡最大的一條，先活過這一刻。</p><div class="guide-grid"><div><span>↗</span><h3>自由游動</h3><p>W／↑ 沿魚頭方向前進，S／↓ 慢慢後退；一起按會煞停。A/D／←→ 原地左右轉頭。按住滑鼠拖曳只調整朝向：往上抬頭、往下低頭；再按 W 才會游動。手機用左下搖桿：上推前進、下拉慢退、左右轉向，放開停止；右側海景拖曳只調整朝向，往上抬頭、往下低頭。</p></div><div><span>✦</span><h3>吃飽就長大</h3><p>短按 F 或滑鼠左鍵咬一口；長按 F，或手機點一下「追咬」，會鎖定前方的活物、肉塊或已入水的鉤餌，幫你對準、靠近並減速咬住。鍵盤放開立即停；手機再點「停止追咬」取消，吃完也會自動停止。WASD、搖桿、方向鍵或手動拖曳會接管，想再追咬先放開 F 再按。打敗後繼續按住可吃原目標的肉，場上的肉也能直接按住 F 收取，吃完就停；毒肉不會自動追收。任何大小都能挑戰，大魚也可能反擊；選中鉤餌時會標明上鉤風險，咬下就會上鉤。</p></div><div><span>☢</span><h3>吃掉人類，化身哥吉拉</h3><p>長大到能撞船後，從船底向上衝刺撞翻漁船，咬倒落水船員並吃下肉塊，就會突變成哥吉拉。軍方每 45 秒升級：船艦 → 直升機 → 坦克車 → 戰鬥機 → 潛水艇，之後持續增援直到你死亡。按 F／點手機「揮擊」攻擊近處目標；按 E／點「原子吐息」向面朝方向發射範圍攻擊，冷卻 8 秒。拖曳抬頭攻擊空中單位、低頭攻擊海中單位。砲火與巨獸攻擊會波及附近所有玩家，普通魚也要閃避！</p></div><div><span>〰</span><h3>留點力氣逃命</h3><p>空白鍵／Shift 沿魚頭方向衝刺；耗盡後鬆開並恢復至少 20% 體力。朝水面衝刺能躍出海面。被海鷗叼住時有 8 秒掙扎：按住衝刺累積進度，放開恢復體力；滿 100% 就能掉回海裡！咬鉤後朝遠離魚線的方向游，收線時省力、鬆線時衝刺，磨損 100% 就能掙脫。</p></div><div><span>⌁</span><h3>有些東西別碰</h3><p>觀察漁夫拋投、網具入水與下沉的動作。下沉時離開網的外緣；開始收口後，向下穿過尚開的底口。網口收緊後會連魚帶網拉向水面。鯊魚靠近會咬傷；咬鉤後若被拖到水面，就會被釣走。章魚噴出的墨霧可干擾遠距追蹤，趁機拉開距離；近身仍會被咬傷。</p></div></div><p class="guide-note">任何體型都能往東側陸坡與裂谷下潛；深海的敵對生物會主動攻擊，小魚尤其危險。暴風使淺層水流增強，夜間會有生物上浮覓食。平常玩家不互相傷害；一旦有人突變，軍方砲火與巨獸攻擊會波及附近所有玩家。右側「海洋挑戰」會記錄本命的覓食、飲食多樣性與深潛往返，完成自動獲得金幣；重生後可再次挑戰。吃滿 3 餐無毒戰利品後，可在同一卡片選擇生存專長：省力尾鰭、銳利咬擊或高效消化。每條命只能選一種；選擇時海洋仍繼續運作，先找到安全位置。</p><button class="primary-button close-help">準備好出發了 ${arrow}</button></dialog>
+  <dialog id="help-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">SURVIVAL GUIDE</span><h2>小魚的生存指南</h2><p class="dialog-intro">不用成為海裡最大的一條，先活過這一刻。</p><div class="guide-grid"><details open><summary><span>01</span>自由游動</summary><p>W／↑ 沿魚頭方向前進，S／↓ 慢慢後退；一起按會煞停。A/D／←→ 原地左右轉頭。按住滑鼠拖曳只調整朝向：往上抬頭、往下低頭；再按 W 才會游動。手機用左下搖桿：上推前進、下拉慢退、左右轉向，放開停止；右側海景拖曳只調整朝向，往上抬頭、往下低頭。</p></details><details><summary><span>02</span>吃飽就長大</summary><p>短按 F 或滑鼠左鍵咬一口；長按 F，或手機點一下「追咬」，會鎖定前方的活物、肉塊或已入水的鉤餌，幫你對準、靠近並減速咬住。鍵盤放開立即停；手機再點「停止追咬」取消，吃完也會自動停止。WASD、搖桿、方向鍵或手動拖曳會接管，想再追咬先放開 F 再按。打敗後繼續按住可吃原目標的肉，場上的肉也能直接按住 F 收取，吃完就停；毒肉不會自動追收。任何大小都能挑戰，大魚也可能反擊；選中鉤餌時會標明上鉤風險，咬下就會上鉤。</p></details><details><summary><span>03</span>吃掉人類，化身哥吉拉</summary><p>長大到能撞船後，從船底向上衝刺撞翻漁船，咬倒落水船員並吃下肉塊，就會突變成哥吉拉。軍方每 45 秒升級：船艦 → 直升機 → 坦克車 → 戰鬥機 → 潛水艇，之後持續增援直到你死亡。按 F／點手機「揮擊」攻擊近處目標；按 E／點「原子吐息」向面朝方向發射範圍攻擊，冷卻 8 秒。拖曳抬頭攻擊空中單位、低頭攻擊海中單位。砲火與巨獸攻擊會波及附近所有玩家，普通魚也要閃避！</p></details><details><summary><span>04</span>留點力氣逃命</summary><p>空白鍵／Shift 沿魚頭方向衝刺；耗盡後鬆開並恢復至少 20% 體力。朝水面衝刺能躍出海面。被海鷗叼住時有 8 秒掙扎：按住衝刺累積進度，放開恢復體力；滿 100% 就能掉回海裡！咬鉤後朝遠離魚線的方向游，收線時省力、鬆線時衝刺，磨損 100% 就能掙脫。</p></details><details><summary><span>05</span>有些東西別碰</summary><p>觀察漁夫拋投、網具入水與下沉的動作。下沉時離開網的外緣；開始收口後，向下穿過尚開的底口。網口收緊後會連魚帶網拉向水面。鯊魚靠近會咬傷；咬鉤後若被拖到水面，就會被釣走。章魚噴出的墨霧可干擾遠距追蹤，趁機拉開距離；近身仍會被咬傷。</p></details></div><p class="guide-note">任何體型都能往東側陸坡與裂谷下潛；深海的敵對生物會主動攻擊，小魚尤其危險。暴風使淺層水流增強，夜間會有生物上浮覓食。平常玩家不互相傷害；一旦有人突變，軍方砲火與巨獸攻擊會波及附近所有玩家。右側「海洋挑戰」會記錄本命的覓食、飲食多樣性與深潛往返，完成自動獲得金幣；重生後可再次挑戰。吃滿 3 餐無毒戰利品後，可在同一卡片選擇生存專長：省力尾鰭、銳利咬擊或高效消化。每條命只能選一種；選擇時海洋仍繼續運作，先找到安全位置。</p><button class="primary-button close-help">準備好出發了 ${arrow}</button></dialog>
   <dialog id="room-dialog"><button class="close-dialog" aria-label="關閉">×</button><span class="dialog-eyebrow">SWIM TOGETHER</span><h2>找到朋友的那片海</h2><p class="dialog-intro">輸入朋友分享的海域邀請碼。</p><form id="room-form"><label class="field-label" for="room-input">海域邀請碼</label><input id="room-input" maxlength="5" minlength="5" required placeholder="例如 CORAL" autocomplete="off"/><button class="primary-button" type="submit">加入好友 ${arrow}</button><p class="error" id="room-error" role="alert"></p></form></dialog>
   <dialog id="death-dialog"><span class="dialog-eyebrow">EVERY END IS A NEW TIDE</span><div class="end-fish">${fishIcon}</div><h2>這趟冒險，告一段落。</h2><p class="dialog-intro" id="death-reason"></p><div class="run-stats"><div><b id="end-time"></b><span>存活時間</span></div><div><b id="end-food"></b><span>成長點數</span></div><div><b id="end-best"></b><span>本機最佳成長</span></div></div><p id="end-kaiju" class="guide-note" hidden></p><div class="end-currency"><div><b id="end-run-coins">+0</b><small>本局金幣</small></div><div><b id="end-coins">—</b><small>可用金幣</small></div><div><b id="end-xp">—</b><small>累積經驗</small></div></div>${challengeSummaryMarkup}${publicPlaytestNotice}<button class="primary-button" id="respawn-button">再次出發 ${arrow}</button><button class="text-button" id="change-fish-after-death">換一種魚再出發</button><button class="text-button" id="home-button">回到海面</button></dialog>
   <dialog id="disconnect-dialog"><span class="dialog-eyebrow">CONNECTION LOST</span><h2>暫時迷失在洋流裡。</h2><p class="dialog-intro" id="disconnect-message">與海域的連線中斷了。重新加入將從新的小魚開始。</p><button class="primary-button" id="reconnect-button">重新加入 ${arrow}</button><button class="text-button" id="disconnect-home">回到海面</button></dialog>
@@ -76,6 +80,14 @@ const canvas = $<HTMLCanvasElement>('ocean'), audio = new OceanAudio();
 // Nearby prey and danger hints must remain visible while the information drawer is closed.
 $('hud').append($('prey-hint'));
 const compactLayout = window.matchMedia(MOBILE_CONTROLS_QUERY);
+const depthMap = $<HTMLDetailsElement>('exploration-card');
+// On phones the map is already inside a drawer. Keep its content visible there.
+const resetMapLayout = () => { depthMap.open = compactLayout.matches; };
+resetMapLayout();
+compactLayout.addEventListener('change', resetMapLayout);
+depthMap.addEventListener('keydown', event => {
+  if (event.code === 'Space' || event.code === 'Enter' || event.code.startsWith('Arrow')) event.stopPropagation();
+});
 function createRenderer(): OceanRenderer {
   try { return new OceanRenderer(canvas); }
   catch (error) {
@@ -309,7 +321,7 @@ function join(mode: 'quick'|'create'|'join', room?: string) {
   const profile=profileClient.getState();
   if(!profileReady()) { $('connection-error').textContent='請先讀取海洋紀錄，再選擇已解鎖的魚種。'; return; }
   if (!recovering) ownsPrivateRoom = mode === 'create';
-  closeDialogs(); $('connection-error').textContent = ''; setLoading(true); previousPlayer = null; ended = false; lastHurtSound = -10; exploration.reset(); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); kaijuHud.reset(); resetInput();
+  closeDialogs(); $('connection-error').textContent = ''; setLoading(true); previousPlayer = null; ended = false; lastHurtSound = -10; exploration.reset(); resetMapLayout(); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); kaijuHud.reset(); resetInput();
   const name = $<HTMLInputElement>('player-name').value.trim() || '無名小魚'; remember('name', name);
   lastJoin = {type:'join',name,color,mode,room,profileToken:profile.token,species:profile.selected};
   const oldSocket = socket; socket = null; oldSocket?.close();
@@ -362,7 +374,7 @@ function goHome() {
   setMobileDetails(false, false);
   respawning=false;clearTimeout(respawnTimeout);
   intentionalClose = true; recovering = false; ownsPrivateRoom = false; clearTimeout(joinTimeout); feeding.reset(); combat.reset(); challenges.reset(); adaptations.reset(); kaijuHud.reset(); resetInput(); socket?.close(); socket = null; active = false; snapshot = null; playerId = null; previousPlayer = null; ended = false;
-  setLoading(false); closeDialogs(); renderer.setState(null,null); $('landing').hidden = false; $('hud').hidden = true; document.body.classList.remove('playing', 'hooked', 'fishing-urgent', 'surface-near', 'gull-carried', 'poisoned', 'netted'); exploration.reset(); $('fishing-panel').hidden = true; $('seagull-panel').hidden = true; $('surface-status').hidden = true; $('connection-error').textContent = '';
+  setLoading(false); closeDialogs(); renderer.setState(null,null); $('landing').hidden = false; $('hud').hidden = true; document.body.classList.remove('playing', 'hooked', 'fishing-urgent', 'surface-near', 'gull-carried', 'poisoned', 'netted'); exploration.reset(); resetMapLayout(); $('fishing-panel').hidden = true; $('seagull-panel').hidden = true; $('surface-status').hidden = true; $('connection-error').textContent = '';
 }
 function updateSeagullHud(player: Player) {
   const struggle = player.alive ? player.seagullStruggle : null;
@@ -458,7 +470,6 @@ function updateHud() {
   const player = snapshot?.players.find(p => p.id === playerId); if(!player || !snapshot) return;
   if(player.kaiju&&!previousPlayer?.kaiju) { resetInput(player); audio.note('grow'); toast('哥吉拉覺醒！軍方已出動，原子吐息也會波及其他玩家。'); }
   kaijuHud.update(player, snapshot);
-  document.querySelector('.control-tip > span')!.textContent = player.kaiju ? '前進 · A/D 轉向 · F 揮擊 · E 原子吐息' : '前進 · S 慢退 · A/D 轉向 · 長按 F 追咬／收肉';
   $('touch-look-tip').textContent = player.kaiju ? '左手游動 · 右側拖曳瞄準 · 吐息會波及其他玩家' : '左手游動 · 右側拖曳抬頭／下潛';
   if((previousPlayer?.alive&&!player.alive)||(player.fishing&&!previousPlayer?.fishing)||(player.netCapture&&!previousPlayer?.netCapture)||(player.seagullStruggle&&!previousPlayer?.seagullStruggle))resetInput(player);
   else if(player.airborne&&!previousPlayer?.airborne)resetInput(player,!player.seagullEscape);
@@ -531,7 +542,6 @@ $('catalog-button').onclick = () => catalog.open();
 document.querySelectorAll('.close-dialog,.close-help').forEach(button => button.addEventListener('click',()=>{ (button.closest('dialog') as HTMLDialogElement).close(); if(active) canvas.focus(); }));
 $('sound').onclick = async () => { try { const enabled = await audio.toggle(); $('sound').classList.toggle('enabled',enabled); $('sound').setAttribute('aria-label',enabled ? '關閉音效' : '開啟音效'); $('sound').title = enabled ? '關閉音效' : '開啟音效'; if(enabled) audio.note('grow'); } catch { toast('此裝置暫時無法播放音效。'); } };
 $('leave-button').onclick = goHome; $('home-button').onclick = goHome; $('disconnect-home').onclick = goHome;
-document.querySelector('.brand')!.addEventListener('click',event=>{event.preventDefault(); if(active) toast('要離開海域，請使用右上角的「離開」。');});
 $('reconnect-button').onclick = () => { recovering = true; const mode = snapshot && !snapshot.public ? 'join' : 'quick'; join(mode,snapshot?.room || lastJoin.room); };
 $('respawn-button').onclick = respawnSelected;
 $('change-fish-after-death').onclick=()=>{closeDialogs();selection.open('death');};

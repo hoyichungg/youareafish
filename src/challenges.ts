@@ -6,7 +6,7 @@ import { adaptationMarkup, adaptationSummaryMarkup } from './adaptations';
 export const challengesMarkup = `
   <aside id="challenge-card" class="glass" aria-label="本次海洋挑戰" hidden>
     <button id="challenge-toggle" type="button" aria-expanded="false" aria-controls="challenge-list">
-      <span class="challenge-symbol" aria-hidden="true">✧</span>
+      <span class="challenge-symbol" aria-hidden="true">★</span>
       <span><small>每條命，新的冒險</small><b>海洋挑戰 <strong id="challenge-count">0 / 3</strong></b></span>
       <span class="challenge-chevron" aria-hidden="true">⌄</span>
     </button>
@@ -87,7 +87,7 @@ export class ChallengesHud {
     element('challenge-notice').textContent = '';
     element('challenge-card').hidden = true;
     element('end-challenges').hidden = true;
-    this.setExpanded(window.innerWidth > 1000 && window.innerHeight > 820);
+    this.setExpanded(false);
   }
 
   private setExpanded(expanded: boolean): void {

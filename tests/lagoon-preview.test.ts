@@ -6,7 +6,8 @@ import { PALETTE } from '../shared/types.ts';
 import { LagoonPreview } from '../src/lagoon-preview.ts';
 
 const desktop = { viewport: [1440, 900], left: 696, top: 195, width: 622, height: 378 };
-const portrait = { viewport: [390, 844], left: 23, top: 154, width: 344, height: 203 };
+const portrait = { viewport: [390, 844], left: 17, top: 205, width: 356, height: 186 };
+const smallPhone = { viewport: [320, 568], left: 14, top: 145, width: 292, height: 125 };
 const landscape = { viewport: [844, 390], left: 407, top: 78, width: 386, height: 164 };
 
 function setup(t: TestContext) {
@@ -54,7 +55,7 @@ test('the camera keeps each animated 3D fish inside its stage after a viewport c
   const { preview, render } = setup(t);
   for (const { id } of PLAYABLE_FISH) {
     preview.select(id, PALETTE[0]);
-    for (const layout of [desktop, portrait, landscape]) {
+    for (const layout of [desktop, portrait, smallPhone, landscape]) {
       // Include the tail's lowest positions when roll and vertical bob align.
       for (const time of [0, 10, 12, 15, 18, 20.64, 20.88]) {
         const { min, max } = render(time, layout);
